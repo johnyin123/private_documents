@@ -918,10 +918,10 @@ function includeHTML() {
   });
 }
 function gen_sidebar() {
-    var mainMenu =`<a href='#' onclick='menu_config("CONFIG")' class="iconbtn" style="--icon:var(--fa-cog);"><span name='host'>CONFIG</span></a>`;
-    mainMenu += `<a href='#' onclick='vmlist("ALL VMS")' class="iconbtn" style="--icon:var(--fa-list-ol);"><span name='host'>ALL VMS</span><span style='float:right;' name='count'></span></a>`;
+    var mainMenu =`<a href='#' onclick='menu_config("CONFIG")' class="iconbtn" style="--icon:var(--fa-cog);"><span name='host'>CONFIGS</span></a>`;
+    mainMenu += `<a href='#' onclick='vmlist("ALL VMS")' class="iconbtn" style="--icon:var(--fa-list-ol);"><span name='host'>VMSLIST</span><span style='margin-left: auto;' name='count'></span></a>`;
     config.g_host.forEach(host => {
-      mainMenu += `<a href='#' title="${host.arch}" onclick='vmlist("${host.name}")' class="iconbtn" style="--icon:var(--fa-desktop);"><span name='host'>${host.name}</span><span style='float:right;' name='count'></span></a>`;
+      mainMenu += `<a href='#' title="${host.arch}" onclick='vmlist("${host.name}")' class="iconbtn" style="--icon:var(--fa-desktop);"><span name='host'>${host.name}</span><span style='margin-left: auto;' name='count'></span></a>`;
     });
     document.getElementById("sidebar").innerHTML = mainMenu;
 }

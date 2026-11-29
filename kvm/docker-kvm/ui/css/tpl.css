@@ -91,7 +91,7 @@ div.sidebar .profile_image {
   margin-bottom: var(--padding-small);
 }
 div.sidebar a {
-  display: block;
+  display: flex;
   padding-left: var(--padding-small);
   line-height: 40px;
   text-decoration: none;
