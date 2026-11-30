@@ -277,7 +277,7 @@ int main(int argc, char *argv[]) {
         if (FD_ISSET(listen_fd, &readfds)) {
             int cfd = accept4(listen_fd, NULL, NULL, SOCK_NONBLOCK);
             if (cfd >= 0) {
-                if (cfd >= FD_SETSIZE) {
+                if (cfd >= MAX_CONNS) {
                     send_http_error(cfd, "503 Service Unavailable");
                     close(cfd);
                 } else {
