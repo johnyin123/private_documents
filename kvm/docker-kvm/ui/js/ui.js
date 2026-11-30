@@ -132,22 +132,22 @@ function manage_vm(kvmhost, uuid) {
   document.getElementById("snap_info").innerHTML = '';
   getjson('GET', `${uri_pre}/vm/list/${kvmhost}/${uuid}`, function(resp){
     const result = JSON.parse(resp);
-    var btn = genActBtn(true, 'Show XML', 'fa-commenting', 'show_xml', kvmhost, {'uuid':result.guest.uuid});
-    btn += genActBtn(true, 'Control Panel', 'fa-share-alt', 'show_vmui', kvmhost, {'uuid':result.guest.uuid});
+    var btn = genActBtn(true, 'Show XML', 'Icon-ShowXML', 'show_xml', kvmhost, {'uuid':result.guest.uuid});
+    btn += genActBtn(true, 'Control Panel', 'Icon-ControlPanel', 'show_vmui', kvmhost, {'uuid':result.guest.uuid});
     if(result.guest.state === 'RUNNING') {
-      btn += genActBtn(true, 'VM Console', 'fa-wrench', 'ttyconsole', kvmhost, {'uuid':result.guest.uuid});
-      btn += genActBtn(true, 'VM Display', 'fa-desktop', 'display', kvmhost, {'uuid':result.guest.uuid});
-      btn += genActBtn(true, 'Reset VM', 'fa-registered', 'reset', kvmhost, {'uuid':result.guest.uuid});
-      btn += genActBtn(true, 'Stop VM', 'fa-power-off', 'stop', kvmhost, {'uuid':result.guest.uuid});
-      btn += genActBtn(true, 'ForceStop VM', 'fa-plug', 'force_stop', kvmhost, {'uuid':result.guest.uuid});
+      btn += genActBtn(true, 'VM Console', 'Icon-VMConsole', 'ttyconsole', kvmhost, {'uuid':result.guest.uuid});
+      btn += genActBtn(true, 'VM Display', 'Icon-VMDisplay', 'display', kvmhost, {'uuid':result.guest.uuid});
+      btn += genActBtn(true, 'Reset VM', 'Icon-ResetVM', 'reset', kvmhost, {'uuid':result.guest.uuid});
+      btn += genActBtn(true, 'Stop VM', 'Icon-StopVM', 'stop', kvmhost, {'uuid':result.guest.uuid});
+      btn += genActBtn(true, 'ForceStop VM', 'Icon-ForceStopVM', 'force_stop', kvmhost, {'uuid':result.guest.uuid});
     } else {
-      btn += genActBtn(true, 'Start VM', 'fa-play-circle', 'start', kvmhost, {'uuid':result.guest.uuid});
-      btn += genActBtn(true, 'Undefine VM', 'fa-recycle', 'undefine', kvmhost, {'uuid':result.guest.uuid});
+      btn += genActBtn(true, 'Start VM', 'Icon-StartVM', 'start', kvmhost, {'uuid':result.guest.uuid});
+      btn += genActBtn(true, 'Undefine VM', 'Icon-UndefineVM', 'undefine', kvmhost, {'uuid':result.guest.uuid});
     }
-    btn += genActBtn(true, 'Add CDROM', 'fa-folder-open' , 'add_cdrom', kvmhost, {'uuid':result.guest.uuid});
-    btn += genActBtn(true, 'Add NET', 'fa-sitemap', 'add_net', kvmhost, {'uuid':result.guest.uuid});
-    btn += genActBtn(true, 'Add DISK', 'fa-database', 'add_disk', kvmhost, {'uuid':result.guest.uuid});
-    btn += genActBtn(true, 'Refresh VM', 'fa-refresh', 'manage_vm', kvmhost, {'uuid':result.guest.uuid});
+    btn += genActBtn(true, 'Add CDROM', 'Icon-AddCDROM' , 'add_cdrom', kvmhost, {'uuid':result.guest.uuid});
+    btn += genActBtn(true, 'Add NET', 'Icon-AddNET', 'add_net', kvmhost, {'uuid':result.guest.uuid});
+    btn += genActBtn(true, 'Add DISK', 'Icon-AddDISK', 'add_disk', kvmhost, {'uuid':result.guest.uuid});
+    btn += genActBtn(true, 'Refresh VM', 'Icon-RefreshVMList', 'manage_vm', kvmhost, {'uuid':result.guest.uuid});
     btn += `<button title="Close" onclick="vmlist('${kvmhost}');">&times;</button>`;
     const table = genVmsTBL(result.guest, kvmhost);
     const title = result.guest.state == "RUNNING" ? `<h2 class="green">GUEST</h2>` : `<h2>GUEST</h2>`;
@@ -160,14 +160,14 @@ function show_vms(kvmhost, vms) {
   var tbl = '';
   vms.forEach(item => {
     const table = genVmsTBL(item);
-    var btn = genActBtn(true, 'Show XML', 'fa-commenting', 'show_xml', kvmhost, {'uuid':item.uuid});
+    var btn = genActBtn(true, 'Show XML', 'Icon-ShowXML', 'show_xml', kvmhost, {'uuid':item.uuid});
     if (item.state === "RUNNING") {
-      btn += genActBtn(true, 'VM IPAddress', 'fa-at', 'get_vmip', kvmhost, {'uuid':item.uuid});
+      btn += genActBtn(true, 'VM IPAddress', 'Icon-VMIPAddress', 'get_vmip', kvmhost, {'uuid':item.uuid});
     } else {
-      btn += genActBtn(true, 'Start VM', 'fa-play-circle', 'start', kvmhost, {'uuid':item.uuid, 'backlist':'1'});
-      btn += genActBtn(true, 'Undefine VM', 'fa-recycle', 'undefine', kvmhost, {'uuid':item.uuid});
+      btn += genActBtn(true, 'Start VM', 'Icon-StartVM', 'start', kvmhost, {'uuid':item.uuid, 'backlist':'1'});
+      btn += genActBtn(true, 'Undefine VM', 'Icon-UndefineVM', 'undefine', kvmhost, {'uuid':item.uuid});
     }
-    btn += genActBtn(true, 'Manage VM', 'fa-ellipsis-h', 'manage_vm', kvmhost, {'uuid':item.uuid});
+    btn += genActBtn(true, 'Manage VM', 'Icon-ManageVM', 'manage_vm', kvmhost, {'uuid':item.uuid});
     const title = item.state == "RUNNING" ? '<h2 class="green">GUEST</h2>' : '<h2>GUEST</h2>';
     tbl += genWrapper("vms-wrapper", title, btn, table);
   });
@@ -179,8 +179,8 @@ function show_host(kvmhost, more_info) {
   delete host.sshport;
   delete host.sshuser;
   delete host.url;
-  var btn = genActBtn(true, 'Refresh VM List', 'fa-refresh', 'vmlist', host.name);
-  btn += genActBtn(true, 'Create VM', 'fa-plus-circle', 'create_vm', host.name);
+  var btn = genActBtn(true, 'Refresh VM List', 'Icon-RefreshVMList', 'vmlist', host.name);
+  btn += genActBtn(true, 'Create VM', 'Icon-CreateVM', 'create_vm', host.name);
   const table = genVmsTBL(Object.assign({}, host, more_info));
   return genWrapper('host-wrapper', `<h2 class="green">${host.name.toUpperCase()}</h2>`, btn, table);
 }
@@ -279,7 +279,7 @@ function vmlist(kvmhost) {
       guest.forEach(item => {
         item.guests.forEach(rec => {
           count ++;
-          const btn = `<button class="iconbtn" style="--icon:var(--fa-ellipsis-h);" title='Manage VM' onclick='manage_vm("${item.kvmhost}", "${rec.uuid}")'></button>`;
+          const btn = `<button class="iconbtn" style="--icon:var(--Icon-ManageVM);" title='Manage VM' onclick='manage_vm("${item.kvmhost}", "${rec.uuid}")'></button>`;
           rec.kvmhost = item.kvmhost;
           rec.arch = item.arch;
           const table = genVmsTBL(rec);
@@ -918,10 +918,10 @@ function includeHTML() {
   });
 }
 function gen_sidebar() {
-    var mainMenu =`<a href='#' onclick='menu_config("CONFIG")' class="iconbtn" style="--icon:var(--fa-cog);"><span name='host'>CONFIGS</span></a>`;
-    mainMenu += `<a href='#' onclick='vmlist("ALL VMS")' class="iconbtn" style="--icon:var(--fa-list-ol);"><span name='host'>VMSLIST</span><span style='margin-left: auto;' name='count'></span></a>`;
+    var mainMenu =`<a href='#' onclick='menu_config("CONFIG")' class="iconbtn" style="--icon:var(--Icon-CONFIG);"><span name='host'>CONFIGS</span></a>`;
+    mainMenu += `<a href='#' onclick='vmlist("ALL VMS")' class="iconbtn" style="--icon:var(--Icon-AllVM);"><span name='host'>VMSLIST</span><span style='margin-left: auto;' name='count'></span></a>`;
     config.g_host.forEach(host => {
-      mainMenu += `<a href='#' title="${host.arch}" onclick='vmlist("${host.name}")' class="iconbtn" style="--icon:var(--fa-desktop);"><span name='host'>${host.name}</span><span style='margin-left: auto;' name='count'></span></a>`;
+      mainMenu += `<a href='#' title="${host.arch}" onclick='vmlist("${host.name}")' class="iconbtn" style="--icon:var(--Icon-PhyMachine);"><span name='host'>${host.name}</span><span style='margin-left: auto;' name='count'></span></a>`;
     });
     document.getElementById("sidebar").innerHTML = mainMenu;
 }

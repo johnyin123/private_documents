@@ -8,7 +8,6 @@
   <link rel="stylesheet" href="css/tpl.css" />
   <link rel="stylesheet" href="css/content.css" />
   <link rel="stylesheet" href="css/overlay.css" />
-  <link rel="stylesheet" href="css/font-awesome.min.css" />
   <title>SimpleKVM</title>
 </head>
 <body>
@@ -16,8 +15,8 @@
   <div class="header">
     <div class="left_area">Simple<span>KVM&nbsp;Admin</span></div>
     <div class="right_area">
-        <i class="fa header_btn" id="refresh_token"></i>
-        <i class="fa fa-moon-o header_btn" title="Toggle theme" id="darkLight"></i>
+        <i class="header_btn" id="refresh_token" title="Refresh Token"></i>
+        <i class="header_btn" title="Toggle theme" id="darkLight">M</i>
     </div>
   </div>
   <div class="sidebar">
@@ -35,16 +34,7 @@
 <script>
 const darkLight = document.querySelector("#darkLight");
 const body = document.querySelector("body");
-darkLight.addEventListener("click", () => {
-  body.classList.toggle("light");
-  if (body.classList.contains("light")) {
-    darkLight.classList.replace("fa-moon-o", "fa-sun-o");
-    //const fullHtml = new XMLSerializer().serializeToString(document.doctype) + document.documentElement.outerHTML;
-    //console.log(fullHtml);
-  } else {
-    darkLight.classList.replace("fa-sun-o", "fa-moon-o");
-  }
-});
+darkLight.addEventListener("click", () => { body.classList.toggle("light"); });
 </script>
 </body>
 </html>
