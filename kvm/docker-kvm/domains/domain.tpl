@@ -17,7 +17,7 @@
   <sysinfo type='smbios'>
     <system>
       <entry name='manufacturer'>JohnYin</entry>
-      <entry name='version'>0.9</entry>
+      <entry name='version'>1.1</entry>
 {%- if vm_meta_enum == 'NOCLOUD' and (META_SRV | default('', true) | trim) != '' %}
       <entry name='serial'>ds=nocloud-net;s=http://{{ META_SRV }}/{{ vm_uuid }}/</entry>
 {%- endif %}
