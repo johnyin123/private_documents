@@ -148,7 +148,7 @@ function manage_vm(kvmhost, uuid) {
     btn += genActBtn(true, 'Add NET', 'Icon-AddNET', 'add_net', kvmhost, {'uuid':result.guest.uuid});
     btn += genActBtn(true, 'Add DISK', 'Icon-AddDISK', 'add_disk', kvmhost, {'uuid':result.guest.uuid});
     btn += genActBtn(true, 'Refresh VM', 'Icon-RefreshVMList', 'manage_vm', kvmhost, {'uuid':result.guest.uuid});
-    btn += `<button title="Close" onclick="vmlist('${kvmhost}');">&times;</button>`;
+    btn += genActBtn(true, 'Close', 'Icon-Close', 'vmlist', kvmhost);
     const table = genVmsTBL(result.guest, kvmhost);
     const title = result.guest.state == "RUNNING" ? `<h2 class="green">GUEST</h2>` : `<h2>GUEST</h2>`;
     const tbl = genWrapper("vms-wrapper", title, btn, table);
@@ -194,7 +194,7 @@ function Alert(type, title, message) {
     div_alert.removeEventListener("click", closeDialogOnClickOutside);
   }
   if (div_alert) {
-    const btn = `<button title="Close" onclick="this.closest('dialog').close();">&times;</button>`;
+    const btn = `<button class="iconbtn" title="Close" onclick="this.closest('dialog').close();">&times;</button>`;
     const table = `<form><pre style="white-space: pre-wrap;">${message}</pre></form>`;
     div_alert.innerHTML = genWrapper('form-wrapper', `<h2 class="${type}">${title}</h2>`, btn, table);
     div_alert.showModal();
