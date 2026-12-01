@@ -173,10 +173,11 @@ static inline int create_tcp_server(const char *addr, int port, int backlog) {
 }
 static inline int connect_unix_socket(const char *socket_path) {
     int unix_fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0);
-    if (unix_fd < 0) return -1;
+    if (unix_fd < 0) { return -1; }
     struct sockaddr_un addr = { .sun_family = AF_UNIX, };
     strncpy(addr.sun_path, socket_path, sizeof(addr.sun_path) - 1);
     if(connect(unix_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
+        fprintf(stderr, "connect socket %s, %s", socket_path, strerror(errno));
         close(unix_fd);
         return -1;
     }
