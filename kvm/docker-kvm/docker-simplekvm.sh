@@ -177,7 +177,7 @@ server {
             auth_request @api_auth;
             proxy_cache off;
             expires off;
-            proxy_read_timeout 240s;
+            proxy_read_timeout 600s;
             client_max_body_size 100m;
             proxy_pass http://api_srv;
         }
@@ -219,7 +219,7 @@ server {
         # # no cache!! mgr private access
         proxy_cache off;
         expires off;
-        proxy_read_timeout 240s;
+        proxy_read_timeout 600s;
         location ~* ^/vm/(?<apicmd>(snapshot))/(?<others>.*)$ {
             if ($request_method !~ ^(GET|POST)$) { return 405; }
             # # for server stream output
