@@ -106,11 +106,11 @@ location ~* .(favicon.ico)$ { access_log off; log_not_found off; return 200 '<sv
 EODOC
     mkdir -p ${target}/nginx/http-enabled && cat <<'EODOC'| grep -v '^\s*#.*$' > ${target}/nginx/http-enabled/api_auth.conf
 upstream real_api_auth {
-    server 127.0.0.1:16000;
+    server unix:/tmp/auth.sock;
     keepalive 16;
 }
 server {
-    listen 127.0.0.1:61600;
+    listen unix:/tmp/authsrv.sock;
     server_name _;
     location =/api/login { proxy_cache off; proxy_pass http://real_api_auth; }
     location =/api/refresh { proxy_cache off; proxy_pass http://real_api_auth; }
@@ -128,18 +128,18 @@ server {
 EODOC
     mkdir -p ${target}/nginx/http-enabled && cat <<'EODOC'| grep -v '^\s*#.*$' > ${target}/nginx/http-enabled/simplekvm.conf
 upstream api_srv {
-    server 127.0.0.1:5009 fail_timeout=0;
+    server unix:/tmp/simplekvm.sock fail_timeout=0;
     keepalive 16;
 }
 upstream websockify_srv {
-    server 127.0.0.1:6800;
+    server unix:/tmp/websockify.sock;
 }
 map $http_upgrade $connection_upgrade {
     default upgrade;
     ''      close;
 }
 upstream api_auth {
-    server 127.0.0.1:61600;
+    server unix:/tmp/authsrv.sock;
     keepalive 16;
 }
 server {
@@ -452,7 +452,7 @@ stdout_logfile_maxbytes=0
 stderr_logfile_maxbytes=0
 
 [program:websockify]
-command=websockify --token-plugin TokenFile --token-source ${TOKEN_DIR} 127.0.0.1:6800
+command=websockify --token-plugin TokenFile --token-source ${TOKEN_DIR} --unix-listen=/tmp/websockify.sock
 autostart=true
 autorestart=true
 startretries=10
@@ -466,7 +466,7 @@ stderr_logfile_maxbytes=0
 [program:api_auth]
 umask=0022
 environment=JWT_PUBKEY=${JWT_PUBKEY},JWT_PRIKEY=${JWT_PRIKEY}
-command=gunicorn --chdir /auth -b 127.0.0.1:16000 --max-requests 50000 --preload --workers=1 --threads=2 --access-logformat 'JWT %%(r)s %%(s)s %%(M)sms len=%%(B)s' --access-logfile='-' 'api_auth:create_app()'
+command=gunicorn --chdir /auth --bind unix:/tmp/auth.sock --umask 077 --max-requests 50000 --preload --workers=1 --threads=2 --access-logformat 'JWT %%(r)s %%(s)s %%(M)sms len=%%(B)s' --access-logfile='-' 'api_auth:create_app()'
 autostart=true
 autorestart=true
 startretries=5
@@ -479,7 +479,7 @@ stderr_logfile_maxbytes=0
 [program:simplekvm]
 umask=0022
 environment=HOME="${USER_HOME}",TOKEN_DIR="${TOKEN_DIR}"
-command=gunicorn --chdir /app -b 127.0.0.1:5009 --max-requests 50000 --preload --workers=1 --threads=2 --access-logformat 'API %%(r)s %%(s)s %%(M)sms len=%%(B)s' --access-logfile='-' 'main:create_app()'
+command=gunicorn --chdir /app --bind unix:/tmp/simplekvm.sock --umask 077 --max-requests 50000 --preload --workers=1 --threads=2 --access-logformat 'API %%(r)s %%(s)s %%(M)sms len=%%(B)s' --access-logfile='-' 'main:create_app()'
 autostart=true
 autorestart=true
 startretries=10
@@ -558,6 +558,7 @@ EODOC
            -e "s/^user\s\s*[^;]*;/user ${username} ${username};/g" \
            ${target}/nginx/nginx.conf
     mkdir -p ${type}-${arch}/docker/app && {
+        rm -fvr ${type}-${arch}/docker/app/novnc ${type}-${arch}/docker/app/spice ${type}-${arch}/docker/app/term ${type}-${arch}/docker/app/ui
         tar -C ${type}-${arch}/docker/app --exclude=include -xf ${SOURCE_DIR}/novnc.tgz
         tar -C ${type}-${arch}/docker/app -xf ${SOURCE_DIR}/spice.tgz --transform 's/^spice.*master/spice/'
         tar --exclude=test -C ${SOURCE_DIR} -c ui term | tar -C ${type}-${arch}/docker/app --no-same-owner -x
