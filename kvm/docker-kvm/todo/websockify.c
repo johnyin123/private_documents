@@ -1,6 +1,5 @@
 #include "utils.h"
 #include <arpa/inet.h>
-#include <ctype.h>
 #include <errno.h>
 #include <getopt.h>
 #include <limits.h>
@@ -73,32 +72,71 @@ static bool read_file(const char *path, char *buf, size_t sz) {
     buf[n] = '\0';
     return (n>0);
 }
-static bool is_valid_uuid(const char *str) {
-    if (!str) return false;
+static inline bool is_valid_uuid(const char *str, size_t len) {
+    if (!str || len != 36) return false;
     for (size_t i = 0; i < 36; i++) {
+        unsigned char c = (unsigned char)str[i];
         if (i == 8 || i == 13 || i == 18 || i == 23) {
-            if (str[i] != '-') return false;
-        } else {
-            if (!isxdigit((unsigned char)str[i])) return false;
+            if (c != '-') { return false; }
+        } else if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
+            return false;
         }
     }
-    return str[36] == '\0';
+    return true;
 }
+struct uri_slice { const char *ptr; size_t len; };
+static bool uri_get_query(const char *uri, struct uri_slice *query) {
+    if (!uri || !query) { return false; }
+    const char *p = strchr(uri, '?');
+    if (!p) { return false; }
+    p++;
+    const char *end = strchr(p, '#');
+    if (!end) { end = p + strlen(p); }
+    query->ptr = p;
+    query->len = (size_t)(end - p);
+    return true;
+}
+static bool uri_query_get(struct uri_slice query, const char *key, struct uri_slice *value) {
+    if (!key || !value) { return false; }
+    const char *p = query.ptr;
+    const char *end = p + query.len;
+    size_t key_len = strlen(key);
+    while (p < end) {
+        const char *pair_end = memchr(p, '&', end - p);
+        if (!pair_end) { pair_end = end; }
+        const char *eq = memchr(p, '=', pair_end - p);
+        if (eq) {
+            if ((size_t)(eq - p) == key_len && memcmp(p, key, key_len) == 0) {
+                value->ptr = eq + 1;
+                value->len = (size_t)(pair_end - eq - 1);
+                return true;
+            }
+        } else {
+            if ((size_t)(pair_end - p) == key_len && memcmp(p, key, key_len) == 0) {
+                value->ptr = pair_end;
+                value->len = 0;
+                return true;
+            }
+        }
+        p = pair_end + 1;
+    }
+    return false;
+}
+
 /* 59c18ffe-e91b-46ca-9075-06f105c0adf6: unix_socket:/tmp/.display.59c18ffe-e91b-46ca-9075-06f105c0adf6 */
 static bool resolve_socket_path(const char *uri, char *unix_path, size_t len) {
     char buf[4096], path[PATH_MAX];
-    if ((uri[0] != '/') || !is_valid_uuid(uri+1)) { return false; }
-    snprintf(path, sizeof(path), "%s/%s", g_env.token, uri);
-    if (!read_file(path, buf, sizeof(buf))) { return false; }
-    const char *sep1 = strstr(buf, ": ");
-    if (!sep1) return false;
-    //size_t id_len = sep1 - buf;
-    const char *rest = sep1 + 2; // Skip ": "
-    // 2. Split on ":" to separate protocol from path
-    const char *sep2 = strchr(rest, ':');
-    if (!sep2) return false;
-    // size_t proto_len = sep2 - rest;
-    snprintf(unix_path, len, "%s", sep2+1);
+    struct uri_slice query, value;
+    if (!uri_get_query(uri, &query)) { log_error("uri [%s]", uri); return false; }
+    if (!uri_query_get(query, "token", &value)) { log_error("uri [%s] no token", uri); return false; }
+    log_debug("uri [%s] token[%.*s]", uri, (int)value.len, value.ptr);
+    if (!is_valid_uuid(value.ptr, value.len)) { log_error("uri [%s] uuid not valid", uri); return false; }
+    snprintf(path, sizeof(path), "%s/%.*s", g_env.token, (int)value.len, value.ptr);
+    if (!read_file(path, buf, sizeof(buf))) { log_error("uri [%s], %s", uri, path); return false; }
+    char proto[16], file[256], key[256];
+    if (sscanf(buf, " %255[^:]: %16[^:]: %255s", key, proto, file) != 3) { log_error("uri [%s], %s", uri, buf); return false; }
+    snprintf(unix_path, len, "%s", file);
+    log_debug("unix-path [%s]", unix_path);
     return true;
 }
 typedef struct {
