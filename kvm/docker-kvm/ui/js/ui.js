@@ -194,7 +194,7 @@ function Alert(type, title, message) {
     div_alert.removeEventListener("click", closeDialogOnClickOutside);
   }
   if (div_alert) {
-    const btn = `<button class="iconbtn" title="Close" onclick="this.closest('dialog').close();">&times;</button>`;
+    const btn = `<button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="this.closest('dialog').close();"></button>`;
     const table = `<form><pre style="white-space: pre-wrap;">${message}</pre></form>`;
     div_alert.innerHTML = genWrapper('form-wrapper', `<h2 class="${type}">${title}</h2>`, btn, table);
     div_alert.showModal();

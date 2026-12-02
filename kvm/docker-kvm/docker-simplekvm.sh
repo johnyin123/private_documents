@@ -440,7 +440,7 @@ logfile_maxbytes=0
 pidfile=/var/run/supervisord.pid
 
 [program:nginx]
-command=/usr/sbin/nginx -g "daemon off;"
+command=/bin/bash -c "rm -f /tmp/authsrv.sock && exec /usr/sbin/nginx -g 'daemon off;'"
 autostart=true
 autorestart=true
 startretries=10

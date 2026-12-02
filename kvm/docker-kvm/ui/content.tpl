@@ -6,7 +6,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Add KVM HOST</h2>
-      <button title="Close" onclick="showView('configuration')">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('configuration')"></button>
     </div>
     <form id="addhost_form" onSubmit="return on_conf_addhost(this)" onkeydown="if(event.keyCode === 13){return false;}">
       <label>Name*<input type="text" autocomplete="off" name="name" pattern="[a-zA-Z0-9._-]+" required/></label>
@@ -44,7 +44,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Add TPL ISO</h2>
-      <button title="Close" onclick="showView('configuration')">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('configuration')"></button>
     </div>
     <form id="addiso_form" onSubmit="return on_conf_addiso(this)" onkeydown="if(event.keyCode === 13){return false;}">
       <label>Name*<input type="text" autocomplete="off" name="name" placeholder="uniq name" pattern="[a-zA-Z0-9._-]+" required/></label>
@@ -64,7 +64,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Add TPL GOLD</h2>
-      <button title="Close" onclick="showView('configuration')">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('configuration')"></button>
     </div>
     <form id="addgold_form"  onSubmit="return on_conf_addgold(this)" onkeydown="if(event.keyCode === 13){return false;}">
       <div class="flex-group">
@@ -91,7 +91,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Restore Config</h2>
-      <button title="Close" onclick="showView('configuration')">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('configuration')"></button>
     </div>
     <form onSubmit="return on_conf_restore(this)" enctype="multipart/form-data" onkeydown="if(event.keyCode === 13){return false;}">
       <input type="file" name="file" required>
@@ -106,7 +106,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Configurations</h2>
-      <button title="Close" onclick="showView('hostlist');flush_sidebar('ALL VMS');">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('hostlist');flush_sidebar('ALL VMS');"></button>
     </div>
     <form>
       <fieldset><legend>Config</legend>
@@ -146,7 +146,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Modify Metadata</h2>
-      <button title="Close" onclick="showView('manage_vm')">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('manage_vm')"></button>
     </div>
     <form onSubmit="return on_modifymdconfig(this)" onkeydown="if(event.keyCode === 13){return false;}">
       <fieldset><legend>Meta</legend>
@@ -164,7 +164,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Control Panel Info</h2>
-      <button title="Close" onclick="showView('manage_vm')">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('manage_vm')"></button>
     </div>
     <form onsubmit="return setAction(this);" method="post" enctype="text/plain">
       <table>
@@ -188,7 +188,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Input ExpireTime</h2>
-      <button title="Close" onclick="showView('manage_vm')">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('manage_vm')"></button>
     </div>
     <form onSubmit="return on_vmui(this)" onkeydown="if(event.keyCode === 13){return false;}">
       <label>Expire*:<input type="date" name="date" required/><!--onclick="this.showPicker();"--></label>
@@ -204,7 +204,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Change ISO</h2>
-      <button title="Close" onclick="showView('manage_vm')">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('manage_vm')"></button>
     </div>
     <form onSubmit="return on_changeiso(this)" onkeydown="if(event.keyCode === 13){return false;}">
       <label>ISO:<select name="isoname" id="isoname_list"></select></label>
@@ -220,7 +220,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Add CDROM</h2>
-      <button title="Close" onclick="showView('manage_vm')">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('manage_vm')"></button>
     </div>
     <form id="addcdrom_form" onSubmit="return on_add(this)" onkeydown="if(event.keyCode === 13){return false;}">
       <div class="flex-group">
@@ -245,7 +245,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Add Network</h2>
-      <button title="Close" onclick="showView('manage_vm')">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('manage_vm')"></button>
     </div>
     <form id="addnet_form" onSubmit="return on_add(this)" onkeydown="if(event.keyCode === 13){return false;}">
       <div class="flex-group">
@@ -270,7 +270,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Add DISK</h2>
-      <button title="Close" onclick="showView('manage_vm')">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('manage_vm')"></button>
     </div>
     <form id="adddisk_form" onSubmit="return on_add(this)" onkeydown="if(event.keyCode === 13){return false;}">
       <div class="flex-group">
@@ -300,7 +300,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Modify Vcpus</h2>
-      <button title="Close" onclick="showView('manage_vm')">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('manage_vm')"></button>
     </div>
     <form onSubmit="return on_modifyvcpus(this)" onkeydown="if(event.keyCode === 13){return false;}">
       <label>CPU:<div class="flex-group">
@@ -319,7 +319,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Modify Memory</h2>
-      <button title="Close" onclick="showView('manage_vm')">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('manage_vm')"></button>
     </div>
     <form onSubmit="return on_modifymemory(this)" onkeydown="if(event.keyCode === 13){return false;}">
       <label>MEM(MB):<div class="flex-group">
@@ -338,7 +338,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Modify Description</h2>
-      <button title="Close" onclick="showView('manage_vm')">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('manage_vm')"></button>
     </div>
     <form onSubmit="return on_modifydesc(this)" onkeydown="if(event.keyCode === 13){return false;}">
       <label>Desc*<textarea rows="3" maxlength="100" name="vm_desc" placeholder="vm desc here..." required></textarea></label>
@@ -354,7 +354,7 @@
   <div class="form-wrapper">
     <div class="form-wrapper-header">
       <h2>Create VM</h2>
-      <button title="Close" onclick="showView('hostlist')">&times;</button>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('hostlist')"></button>
     </div>
     <form id="createvm_form" onSubmit="return on_createvm(this)" onkeydown="if(event.keyCode === 13){return false;}">
       <div class="flex-group">
