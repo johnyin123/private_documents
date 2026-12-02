@@ -13,7 +13,7 @@
 #include "utils.h"
 #define MAX_SESSIONS 256
 #define MAX_HTTP_HDR 4096
-#define BUF_CAP      32768 
+#define BUF_CAP      65536
 #define WS_GUID      "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 struct {
@@ -89,12 +89,12 @@ static inline int connect_unix_socket(const char *socket_path) {
 }
 typedef struct {
     enum { ST_HANDSHAKE, ST_CONNECT, ST_DATA } state:2;
-    int active:1;
+    unsigned active:1;
+    unsigned in_fragment:1;
     int ws_fd;
-    uint8_t ws_in[BUF_CAP];   size_t ws_in_len;
-    uint8_t ws_out[BUF_CAP];  size_t ws_out_len;
     int sock_fd;
-    uint8_t sock_out[BUF_CAP]; size_t sock_out_len;
+    uint8_t ws_buf[BUF_CAP];   size_t ws_ready_len, ws_total_len;
+    uint8_t sock_buf[BUF_CAP]; size_t sock_buf_len;
 } session_t;
 static session_t sessions[MAX_SESSIONS];
 static void close_session(session_t *s) {
@@ -108,11 +108,11 @@ static void close_session(session_t *s) {
 void sha1(const uint8_t *data, size_t len, uint8_t hash[20]);
 void base64_encode(const uint8_t *in, size_t len, char *out);
 static int process_handshake(session_t *s) {
-    s->ws_in[s->ws_in_len] = '\0';
-    char *hdr_end = strstr((char *)s->ws_in, "\r\n\r\n");
-    if (!hdr_end) return (s->ws_in_len >= MAX_HTTP_HDR) ? -1 : 0; // Wait for more bytes
-    size_t consumed = (hdr_end - (char *)s->ws_in) + 4;
-    char *key = strstr((char *)s->ws_in, "Sec-WebSocket-Key:");
+    s->ws_buf[s->ws_total_len] = '\0';
+    char *hdr_end = strstr((char *)s->ws_buf, "\r\n\r\n");
+    if (!hdr_end) return (s->ws_total_len >= MAX_HTTP_HDR) ? -1 : 0; // Wait for more bytes
+    size_t consumed = (hdr_end - (char *)s->ws_buf) + 4;
+    char *key = strstr((char *)s->ws_buf, "Sec-WebSocket-Key:");
     if (!key) return -1;
     key += 18;
     while (*key == ' ') key++;
@@ -124,15 +124,16 @@ static int process_handshake(session_t *s) {
     snprintf(combined, sizeof(combined), "%s%s", key, WS_GUID);
     sha1((uint8_t *)combined, strlen(combined), hash);
     base64_encode(hash, 20, accept_key);
-    int resp_len = snprintf((char *)s->ws_out, sizeof(s->ws_out),
+    int resp_len = snprintf((char *)s->sock_buf, sizeof(s->sock_buf),
         "HTTP/1.1 101 Switching Protocols\r\n"
         "Upgrade: websocket\r\n"
         "Connection: Upgrade\r\n"
         "Sec-WebSocket-Accept: %s\r\n\r\n", accept_key);
-    s->ws_out_len = resp_len;
+    s->sock_buf_len = resp_len;
     // Shift any pipelined WebSocket frame bytes after \r\n\r\n
-    memmove(s->ws_in, s->ws_in + consumed, s->ws_in_len - consumed);
-    s->ws_in_len -= consumed;
+    memmove(s->ws_buf, s->ws_buf + consumed, s->ws_total_len - consumed);
+    s->ws_total_len -= consumed;
+    s->ws_ready_len = 0;
     s->sock_fd = connect_unix_socket(g_env.socket_path);
     if (s->sock_fd < 0) return -1;
     s->state = ST_CONNECT;
@@ -140,54 +141,73 @@ static int process_handshake(session_t *s) {
 }
 /* --- Non-blocking RFC 6455 Frame Parser (WS -> SOCK) --- */
 static int parse_ws_frames(session_t *s) {
-    while (s->ws_in_len >= 2) {
-        uint8_t opcode = s->ws_in[0] & 0x0F;
-        uint8_t masked = s->ws_in[1] & 0x80;
-        uint64_t len   = s->ws_in[1] & 0x7F;
+    while (s->ws_total_len - s->ws_ready_len >= 2) {
+        uint8_t *frm = s->ws_buf + s->ws_ready_len;
+        size_t unparsed = s->ws_total_len - s->ws_ready_len;
+        uint8_t fin    = (frm[0] & 0x80) != 0;
+        uint8_t opcode = frm[0] & 0x0F;
+        uint8_t masked = frm[1] & 0x80;
+        uint64_t len   = frm[1] & 0x7F;
         size_t hdr_len = 2;
         if (len == 126) {
-            if (s->ws_in_len < 4) return 0;
-            len = (s->ws_in[2] << 8) | s->ws_in[3];
+            if (unparsed < 4) return 0;
+            len = (frm[2] << 8) | frm[3];
             hdr_len = 4;
         } else if (len == 127) {
-            if (s->ws_in_len < 10) return 0;
+            if (unparsed < 10) return 0;
             len = 0;
-            for (int i = 0; i < 8; i++) len = (len << 8) | s->ws_in[2 + i];
+            for (int i = 0; i < 8; i++) len = (len << 8) | frm[2 + i];
             hdr_len = 10;
         }
         size_t mask_off = hdr_len;
         if (masked) hdr_len += 4;
         if (len > BUF_CAP - 16) return -1;
-        if (s->ws_in_len < hdr_len + len) return 0; // Incomplete frame
-        uint8_t *payload = s->ws_in + hdr_len;
+        if (unparsed < hdr_len + len) return 0; // Incomplete frame
+        // Fragmentation state validation (RFC 6455)
+        if (opcode >= 0x8) {
+            if (!fin || len > 125) return -1; // Control frames cannot be fragmented
+        } else if (opcode == 0x0) {
+            if (!s->in_fragment) return -1;   // Continuation without initial fragment
+            if (fin) s->in_fragment = 0;
+        } else if (opcode == 0x1 || opcode == 0x2) {
+            if (s->in_fragment) return -1;    // New message before previous finished
+            if (!fin) s->in_fragment = 1;
+        } else {
+            return -1;
+        }
+        uint8_t *payload = frm + hdr_len;
         if (masked) {
-            uint8_t *mask = s->ws_in + mask_off;
+            uint8_t *mask = frm + mask_off;
             for (uint64_t i = 0; i < len; i++) payload[i] ^= mask[i % 4];
         }
-        if (opcode == 0x8) return -1; // Close frame
-        if (opcode == 0x9) {          // Ping -> Queue Pong
-            if (s->ws_out_len + 2 + len > BUF_CAP) return -1;
-            s->ws_out[s->ws_out_len++] = 0x8A;
-            s->ws_out[s->ws_out_len++] = (uint8_t)len;
-            memcpy(s->ws_out + s->ws_out_len, payload, len);
-            s->ws_out_len += len;
-        } else if (len > 0) {
-            if (s->sock_out_len + len > BUF_CAP) break; // Backpressure: wait for TCP drain
-            memcpy(s->sock_out + s->sock_out_len, payload, len);
-            s->sock_out_len += len;
-        }
         size_t frame_total = hdr_len + len;
-        memmove(s->ws_in, s->ws_in + frame_total, s->ws_in_len - frame_total);
-        s->ws_in_len -= frame_total;
+        if (opcode == 0x8) return -1; // Close frame
+        if (opcode == 0x9) {          // Ping -> Queue Pong in sock_buf
+            if (s->sock_buf_len + 2 + len > BUF_CAP) return -1;
+            s->sock_buf[s->sock_buf_len++] = 0x8A;
+            s->sock_buf[s->sock_buf_len++] = (uint8_t)len;
+            memcpy(s->sock_buf + s->sock_buf_len, payload, len);
+            s->sock_buf_len += len;
+            memmove(frm, frm + frame_total, unparsed - frame_total);
+            s->ws_total_len -= frame_total;
+        } else if (opcode == 0xA) {   // Unsolicited Pong -> Strip
+            memmove(frm, frm + frame_total, unparsed - frame_total);
+            s->ws_total_len -= frame_total;
+        } else {                      // Data/Continuation -> Strip header in-place
+            memmove(frm, payload, unparsed - hdr_len);
+            s->ws_ready_len += len;
+            s->ws_total_len -= hdr_len;
+        }
     }
     return 0;
 }
-static int flush_buf(int fd, uint8_t *buf, size_t *len) {
-    if (*len == 0) return 0;
-    ssize_t n = send(fd, buf, *len, 0);
+static int flush_buf(int fd, uint8_t *buf, size_t *ready_len, size_t *total_len) {
+    if (*ready_len == 0) return 0;
+    ssize_t n = send(fd, buf, *ready_len, 0);
     if (n < 0) return (errno == EAGAIN || errno == EWOULDBLOCK) ? 0 : -1;
-    memmove(buf, buf + n, *len - n);
-    *len -= n;
+    memmove(buf, buf + n, *total_len - n);
+    *ready_len -= n;
+    *total_len -= n;
     return 0;
 }
 int main(int argc, char *argv[]) {
@@ -211,8 +231,8 @@ int main(int argc, char *argv[]) {
             session_t *s = &sessions[i];
             if (!s->active) continue;
             short ws_ev = 0;
-            if (s->ws_in_len < BUF_CAP - 1) ws_ev |= POLLIN;
-            if (s->ws_out_len > 0)          ws_ev |= POLLOUT;
+            if (s->ws_total_len < BUF_CAP - 1) ws_ev |= POLLIN;
+            if (s->sock_buf_len > 0)           ws_ev |= POLLOUT;
             pfds[nfds] = (struct pollfd){.fd = s->ws_fd, .events = ws_ev};
             pfd_sess[nfds++] = i;
             if (s->sock_fd >= 0) {
@@ -220,8 +240,8 @@ int main(int argc, char *argv[]) {
                 if (s->state == ST_CONNECT) {
                     tcp_ev = POLLOUT;
                 } else {
-                    if (s->ws_out_len + 4 < BUF_CAP) tcp_ev |= POLLIN;
-                    if (s->sock_out_len > 0)          tcp_ev |= POLLOUT;
+                    if (s->sock_buf_len + 4 < BUF_CAP) tcp_ev |= POLLIN;
+                    if (s->ws_ready_len > 0)           tcp_ev |= POLLOUT;
                 }
                 pfds[nfds] = (struct pollfd){.fd = s->sock_fd, .events = tcp_ev};
                 pfd_sess[nfds++] = i;
@@ -255,13 +275,13 @@ int main(int argc, char *argv[]) {
             if (rev & (POLLERR | POLLNVAL)) { close_session(s); continue; }
             if (fd == s->ws_fd) {
                 if (rev & POLLIN) {
-                    ssize_t n = recv(s->ws_fd, s->ws_in + s->ws_in_len, BUF_CAP - 1 - s->ws_in_len, 0);
+                    ssize_t n = recv(s->ws_fd, s->ws_buf + s->ws_total_len, BUF_CAP - 1 - s->ws_total_len, 0);
                     if (n <= 0) {
                         if (n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK)) {
                             close_session(s); continue;
                         }
                     } else {
-                        s->ws_in_len += n;
+                        s->ws_total_len += n;
                         if (s->state == ST_HANDSHAKE && process_handshake(s) < 0) {
                             close_session(s); continue;
                         }
@@ -270,7 +290,7 @@ int main(int argc, char *argv[]) {
                         }
                     }
                 }
-                if ((rev & POLLOUT) && flush_buf(s->ws_fd, s->ws_out, &s->ws_out_len) < 0) {
+                if ((rev & POLLOUT) && flush_buf(s->ws_fd, s->sock_buf, &s->sock_buf_len, &s->sock_buf_len) < 0) {
                     close_session(s); continue;
                 }
                 if (rev & POLLHUP) { close_session(s); continue; }
@@ -284,26 +304,26 @@ int main(int argc, char *argv[]) {
                     if (parse_ws_frames(s) < 0) { close_session(s); continue; }
                 }
                 if (s->state == ST_DATA && (rev & POLLIN)) {
-                    size_t avail = BUF_CAP - s->ws_out_len;
+                    size_t avail = BUF_CAP - s->sock_buf_len;
                     if (avail > 4) {
                         size_t max_read = avail - 4;
                         if (max_read > 65535) max_read = 65535;
-                        uint8_t *dst = s->ws_out + s->ws_out_len;
+                        uint8_t *dst = s->sock_buf + s->sock_buf_len;
                         ssize_t n = recv(s->sock_fd, dst + 4, max_read, 0);
                         if (n <= 0) {
                             if (n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK)) { close_session(s); continue; }
                         } else if (n <= 125) {
                             dst[2] = 0x82; dst[3] = (uint8_t)n;
                             memmove(dst, dst + 2, n + 2);
-                            s->ws_out_len += n + 2;
+                            s->sock_buf_len += n + 2;
                         } else {
                             dst[0] = 0x82; dst[1] = 126;
                             dst[2] = (n >> 8) & 0xFF; dst[3] = n & 0xFF;
-                            s->ws_out_len += n + 4;
+                            s->sock_buf_len += n + 4;
                         }
                     }
                 }
-                if (s->state == ST_DATA && (rev & POLLOUT) && flush_buf(s->sock_fd, s->sock_out, &s->sock_out_len) < 0) {
+                if (s->state == ST_DATA && (rev & POLLOUT) && flush_buf(s->sock_fd, s->ws_buf, &s->ws_ready_len, &s->ws_total_len) < 0) {
                     close_session(s); continue;
                 }
                 if (rev & POLLHUP) { close_session(s); continue; }
