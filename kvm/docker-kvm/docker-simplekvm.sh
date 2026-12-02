@@ -389,8 +389,14 @@ location ~*\.(iso)$ {
     proxy_pass http://real_gold_srv;
 }
 location ~*\.(qcow2)$ {
+    error_page 403 = @badip;
+    allow 127.0.0.1;
+    deny all;
     access_log off; log_not_found on; set \$limit 0; if_modified_since before; root ${USER_HOME}/golds;
     try_files \$request_uri @real_res;
+}
+location @badip {
+    return 301 \$scheme://real_gold_srv;
 }
 location @real_res {
     proxy_cache off;
@@ -530,6 +536,7 @@ chmod 644 ${SSH_CFG} || true
     sed -i \\
         -e "s|proxy_set_header\s\s*Host.*$|proxy_set_header Host \${GOLD_SRV};|g" \\
         -e "s|proxy_pass\s\s*http://[^;\$]*|proxy_pass http://\${GOLD_SRV}|g" \\
+        -e "s|return\s\s*301\s\s*[^/]*//[^;]*/return 301 http://\${GOLD_SRV}|g" \\
         /etc/nginx/http-enabled/gold_iso.loc || true
 }
 # 443 is simplekvm admin server, :1443 is tanent server, :80 is META_SRV and GOLD_SRV
