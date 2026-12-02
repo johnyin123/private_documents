@@ -378,9 +378,11 @@ class EtcdConfig:
         if cls.update_proc is not None and cls.update_proc.is_alive():
             logger.warning('ETCD WATCH PREFIX PROCESS EXISTS')
             return
-        cls.update_proc = multiprocessing.Process(target=cls.cfg_updater_proc, args=(update_callback,))
+        # cls.update_proc = multiprocessing.Process(target=cls.cfg_updater_proc, args=(update_callback,))
+        cls.update_proc = threading.Thread(target=cls.cfg_updater_proc, args=(update_callback,))
         cls.update_proc.start()
-        logger.warning(f'ETCD WATCH PREFIX PROCESS pid={cls.update_proc.pid}')
+        # logger.warning(f'ETCD WATCH PREFIX PROCESS pid={cls.update_proc.pid}')
+        logger.warning(f'ETCD WATCH PREFIX PROCESS tid={cls.update_proc.native_id}')
 
 conf_save = EtcdConfig.etcd_save if config.ETCD_PREFIX else file_save
 
