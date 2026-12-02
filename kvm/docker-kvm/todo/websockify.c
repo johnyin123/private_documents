@@ -11,8 +11,9 @@
 #include <string.h>
 #include <stdlib.h>
 #include "utils.h"
-#define MAX_SESSIONS 512
-#define BUF_CAP      65536
+#define MAX_SESSIONS 256
+#define MAX_HTTP_HDR 4096
+#define BUF_CAP      32768 
 #define WS_GUID      "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 struct {
@@ -90,10 +91,10 @@ typedef struct {
     enum { ST_HANDSHAKE, ST_CONNECT, ST_DATA } state:2;
     int active:1;
     int ws_fd;
-    int sock_fd;
     uint8_t ws_in[BUF_CAP];   size_t ws_in_len;
     uint8_t ws_out[BUF_CAP];  size_t ws_out_len;
-    uint8_t tcp_out[BUF_CAP]; size_t tcp_out_len;
+    int sock_fd;
+    uint8_t sock_out[BUF_CAP]; size_t sock_out_len;
 } session_t;
 static session_t sessions[MAX_SESSIONS];
 static void close_session(session_t *s) {
@@ -109,7 +110,7 @@ void base64_encode(const uint8_t *in, size_t len, char *out);
 static int process_handshake(session_t *s) {
     s->ws_in[s->ws_in_len] = '\0';
     char *hdr_end = strstr((char *)s->ws_in, "\r\n\r\n");
-    if (!hdr_end) return (s->ws_in_len >= 4096) ? -1 : 0; // Wait for more bytes
+    if (!hdr_end) return (s->ws_in_len >= MAX_HTTP_HDR) ? -1 : 0; // Wait for more bytes
     size_t consumed = (hdr_end - (char *)s->ws_in) + 4;
     char *key = strstr((char *)s->ws_in, "Sec-WebSocket-Key:");
     if (!key) return -1;
@@ -171,9 +172,9 @@ static int parse_ws_frames(session_t *s) {
             memcpy(s->ws_out + s->ws_out_len, payload, len);
             s->ws_out_len += len;
         } else if (len > 0) {
-            if (s->tcp_out_len + len > BUF_CAP) break; // Backpressure: wait for TCP drain
-            memcpy(s->tcp_out + s->tcp_out_len, payload, len);
-            s->tcp_out_len += len;
+            if (s->sock_out_len + len > BUF_CAP) break; // Backpressure: wait for TCP drain
+            memcpy(s->sock_out + s->sock_out_len, payload, len);
+            s->sock_out_len += len;
         }
         size_t frame_total = hdr_len + len;
         memmove(s->ws_in, s->ws_in + frame_total, s->ws_in_len - frame_total);
@@ -220,7 +221,7 @@ int main(int argc, char *argv[]) {
                     tcp_ev = POLLOUT;
                 } else {
                     if (s->ws_out_len + 4 < BUF_CAP) tcp_ev |= POLLIN;
-                    if (s->tcp_out_len > 0)          tcp_ev |= POLLOUT;
+                    if (s->sock_out_len > 0)          tcp_ev |= POLLOUT;
                 }
                 pfds[nfds] = (struct pollfd){.fd = s->sock_fd, .events = tcp_ev};
                 pfd_sess[nfds++] = i;
@@ -302,7 +303,7 @@ int main(int argc, char *argv[]) {
                         }
                     }
                 }
-                if (s->state == ST_DATA && (rev & POLLOUT) && flush_buf(s->sock_fd, s->tcp_out, &s->tcp_out_len) < 0) {
+                if (s->state == ST_DATA && (rev & POLLOUT) && flush_buf(s->sock_fd, s->sock_out, &s->sock_out_len) < 0) {
                     close_session(s); continue;
                 }
                 if (rev & POLLHUP) { close_session(s); continue; }
