@@ -102,6 +102,7 @@ server {
     server_name user.registry.local;
     ssl_certificate     /etc/nginx/ssl/simplekvm.pem;
     ssl_certificate_key /etc/nginx/ssl/simplekvm.key;
+    proxy_intercept_errors off;  # use upstream error
     location / {
         alias /var/www/;
         try_files $uri @proxy;
@@ -127,6 +128,7 @@ server {
     server_name simplekvm.registry.local;
     ssl_certificate     /etc/nginx/ssl/simplekvm.pem;
     ssl_certificate_key /etc/nginx/ssl/simplekvm.key;
+    proxy_intercept_errors off;  # use upstream error
     # tanent access force to user.registry.local
     location = /guest.html { return 301 https://user.registry.local/ui/userui.html$is_args$args; }
     location / {
