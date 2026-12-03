@@ -76,7 +76,7 @@ static inline size_t rb_to_dev(int fd, struct ringbuffer *rb, size_t len) {
     if (m > 0) { rb->read_pos += m; }
     return n + (m > 0 ? m : 0);
 }
-static inline size_t rb_get(struct ringbuffer *rb, char *buffer, size_t len) {
+static inline size_t rb_get(struct ringbuffer *rb, void *buffer, size_t len) {
     len = min(len, rb_len(rb));
     if (!len) { return 0; }
     size_t pos = rb->read_pos & (rb->size - 1);
@@ -86,6 +86,17 @@ static inline size_t rb_get(struct ringbuffer *rb, char *buffer, size_t len) {
     rb->read_pos += len;
     return len;
 }
+static inline size_t rb_peek(const struct ringbuffer *rb, size_t offset, void *dst, size_t len) {
+    size_t available = rb_len(rb);
+    if (offset >= available) { return 0; }
+    len = min(len, available - offset);
+    size_t pos = (rb->read_pos + offset) & (rb->size - 1);
+    size_t first = min(len, rb->size - pos);
+    memcpy(dst, rb->data + pos, first);
+    if (len > first) { memcpy((uint8_t *)dst + first, rb->data, len - first); }
+    return len;
+}
+
 #ifdef __cplusplus
 }
 #endif
