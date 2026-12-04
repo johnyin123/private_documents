@@ -27,6 +27,7 @@ static inline int create_tcp_server(const char *addr, int port, int backlog) {
     }
     return srv_sock;
 }
+#include <sys/un.h>
 #include <sys/stat.h>
 static inline int create_unix_server(const char *path, mode_t mode, int backlog) {
     struct sockaddr_un addr = { .sun_family = AF_UNIX, };
@@ -44,7 +45,6 @@ error:
     errno = saved_errno;
     return -1;
 }
-#include <sys/un.h>
 static inline int connect_unix_socket(const char *socket_path) {
     int unix_fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     if (unix_fd < 0) { return -1; }
