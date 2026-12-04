@@ -1,6 +1,6 @@
 #define G_ENV_DEF
 #include "main.h"
-#include "websockify.h"
+#include "misc.h"
 #include <libwebsockets.h>
 #include <string.h>
 #include <stdlib.h>
@@ -210,8 +210,7 @@ static void on_signal(int sig) {
     (void)sig;
     interrupted = 1;
 }
-int main(int argc, char **argv)
-{
+int main(int argc, char **argv) {
     const char* e_val = getenv("TRACE");
     if (e_val) g_env.trace_level = atoi(e_val);
     for(int i=0;i<parse_command_line(argc, argv);i++) {

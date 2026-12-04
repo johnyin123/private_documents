@@ -1,5 +1,5 @@
-#ifndef __WEBSOCKIFY_H_091144_1633612576__INC__
-#define __WEBSOCKIFY_H_091144_1633612576__INC__
+#ifndef __MISC_H_091144_1633612576__INC__
+#define __MISC_H_091144_1633612576__INC__
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -8,6 +8,7 @@ extern "C" {
 #  include "config.h"
 #endif
 
+#include "utils.h"
 #include <sys/socket.h>
 #include <arpa/inet.h>
 #include <string.h>
@@ -25,6 +26,23 @@ static inline int create_tcp_server(const char *addr, int port, int backlog) {
         return -1;
     }
     return srv_sock;
+}
+#include <sys/stat.h>
+static inline int create_unix_server(const char *path, mode_t mode, int backlog) {
+    struct sockaddr_un addr = { .sun_family = AF_UNIX, };
+    if (strlen(path) >= sizeof(addr.sun_path)) { errno = ENAMETOOLONG; return -1; }
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) { return -1; }
+    if (fchmod(fd, mode) == -1) { goto error; }
+    snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", path);
+    if (unlink(path) < 0 && errno != ENOENT) { goto error; }
+    if ((bind(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) || (listen(fd, backlog) < 0)) { goto error; }
+    return fd;
+error:
+    int saved_errno = errno;
+    close(fd);
+    errno = saved_errno;
+    return -1;
 }
 #include <sys/un.h>
 static inline int connect_unix_socket(const char *socket_path) {
@@ -52,7 +70,6 @@ static inline const char *lstrip_dup_chars(const char *str, const char *special_
     if (!str || !special_chars) return NULL;
     return str + strspn(str, special_chars);
 }
-#include "utils.h"
 #include <unistd.h>
 #include <fcntl.h>
 #include <errno.h>
