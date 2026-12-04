@@ -388,13 +388,7 @@ location ~*\.(iso)$ {
     proxy_set_header Host real_gold_srv;
     proxy_pass http://real_gold_srv;
 }
-location @badip {
-    return 301 \$scheme://real_gold_srv;
-}
 location ~*\.(qcow2)$ {
-    error_page 403 = @badip;
-    deny all;
-    allow 127.0.0.1;
     access_log off; log_not_found on; set \$limit 0; if_modified_since before; root ${USER_HOME}/golds;
     try_files \$request_uri @real_res;
 }
@@ -421,9 +415,6 @@ location = /mirror_store {
     proxy_ignore_client_abort off;
 }
 location / {
-    error_page 403 = @badip;
-    deny all;
-    allow 127.0.0.1;
     proxy_cache off;
     proxy_set_header Host real_gold_srv;
     proxy_pass http://real_gold_srv;
