@@ -36,6 +36,7 @@ struct console_ctx {
 };
 static void signal_handler(int signo) {
     (void)signo;
+    logger("console signal %d and exit!!", signo);
     g_running = 0;
 }
 static int set_socket_timeout(int fd, int seconds) {
@@ -55,10 +56,8 @@ static int create_unix_server(const char *path) {
         goto error;
     }
     snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", path);
-    /*
-     * Do not blindly unlink an existing socket:
-     * another server may already own it.
-     */
+    if (unlink(path) < 0 && errno != ENOENT)
+        goto error;
     if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0)
         goto error;
     if (chmod(path, 0600) < 0)

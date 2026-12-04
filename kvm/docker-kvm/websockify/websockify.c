@@ -1,5 +1,5 @@
 #define G_ENV_DEF
-#include "global.h"
+#include "main.h"
 #include "websockify.h"
 #include <libwebsockets.h>
 #include <string.h>
