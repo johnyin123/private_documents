@@ -6,22 +6,55 @@
 #include <stdlib.h>
 #define WS_PROTO        "ws-proxy"
 #define RAW_PROTO       "unix-raw"
-#define RING_DEPTH      64
+
+#define MAX_QUEUE_BYTES (4 * 1024 * 1024) /* 4 MB max queued per direction */
+typedef struct msg_node {
+    struct msg_node *next;
+    size_t len;
+    unsigned char buf[]; /* Holds LWS_PRE padding + payload */
+} msg_node_t;
+typedef struct {
+    msg_node_t *head;
+    msg_node_t *tail;
+    size_t queued_bytes;
+} msg_queue_t;
 typedef struct {
     struct lws *ws_wsi;
     struct lws *unix_wsi;
-    struct lws_ring *ws_to_unix_ring;
-    struct lws_ring *unix_to_ws_ring;
-    uint32_t tail_unix;
-    uint32_t tail_ws;
+    msg_queue_t ws_to_unix;
+    msg_queue_t unix_to_ws;
     token_t backend;
 } session_t;
-struct msg { void *payload; size_t len; };
-static void destroy_message(void *msg) {
-    struct msg *m = (struct msg *)msg;
-    free(m->payload);
-    m->payload = NULL;
-    m->len = 0;
+static bool queue_push(msg_queue_t *q, const void *data, size_t len) {
+    if (q->queued_bytes + len > MAX_QUEUE_BYTES) { return false; }
+    msg_node_t *node = malloc(sizeof(msg_node_t) + LWS_PRE + len);
+    if (!node) { return false; }
+    node->next = NULL;
+    node->len = len;
+    memcpy(node->buf + LWS_PRE, data, len);
+    if (q->tail) {
+        q->tail->next = node;
+    } else {
+        q->head = node;
+    }
+    q->tail = node;
+    q->queued_bytes += len;
+    return true;
+}
+static msg_node_t *queue_pop(msg_queue_t *q) {
+    msg_node_t *node = q->head;
+    if (!node) { return NULL; }
+    q->head = node->next;
+    if (!q->head) { q->tail = NULL; }
+    q->queued_bytes -= node->len;
+    return node;
+}
+static void queue_clear(msg_queue_t *q) {
+    msg_node_t *node;
+    while ((node = queue_pop(q)) != NULL) {
+        free(node);
+    }
+    q->queued_bytes = 0;
 }
 static bool get_backend(const char *req, token_t *token) {
     const char *filename = lstrip_dup_chars(req, "/.");
@@ -40,8 +73,6 @@ static int on_ws(struct lws *wsi, enum lws_callback_reasons reason, void *user, 
         case LWS_CALLBACK_ESTABLISHED:
             memset(sess, 0, sizeof(*sess));
             sess->ws_wsi = wsi;
-            sess->ws_to_unix_ring = lws_ring_create(sizeof(struct msg), RING_DEPTH, destroy_message);
-            sess->unix_to_ws_ring = lws_ring_create(sizeof(struct msg), RING_DEPTH, destroy_message);
             // char uri[PATH_MAX];
             // if (lws_hdr_copy(wsi, uri, sizeof(uri), WSI_TOKEN_GET_URI) <= 0) { return -1; }
             char val[512];
@@ -72,29 +103,24 @@ static int on_ws(struct lws *wsi, enum lws_callback_reasons reason, void *user, 
             }
             break;
         case LWS_CALLBACK_RECEIVE: 
-            if (!sess || !sess->unix_wsi) return -1;
-            if (lws_ring_get_count_free_elements(sess->ws_to_unix_ring) == 0) {
-                lws_rx_flow_control(wsi, 0); // Apply backpressure if Unix socket is slow
-                break;
+            if (!sess || !sess->unix_wsi) { return -1; }
+            if (!queue_push(&sess->ws_to_unix, in, len)) {
+                log_error("ws_to_backend queue full or OOM");
+                return -1;
             }
-            struct msg amsg;
-            amsg.len = len;
-            amsg.payload = malloc(LWS_PRE + len);
-            memcpy((char *)amsg.payload + LWS_PRE, in, len);
-            lws_ring_insert(sess->ws_to_unix_ring, &amsg, 1);
-            lws_callback_on_writable(sess->unix_wsi); // Trigger Unix socket write
+            lws_callback_on_writable(sess->unix_wsi);
             break;
         case LWS_CALLBACK_SERVER_WRITEABLE:
             if (!sess) break;
-            const struct msg *pmsg = lws_ring_get_element(sess->unix_to_ws_ring, &sess->tail_ws);
-            if (!pmsg) break;
-            // Forward raw bytes from Unix socket as a binary WebSocket message
-            int m = lws_write(wsi, (unsigned char *)pmsg->payload + LWS_PRE, pmsg->len, LWS_WRITE_BINARY);
-            if (m < (int)pmsg->len) return -1;
-            lws_ring_consume(sess->unix_to_ws_ring, &sess->tail_ws, NULL, 1);
-            if (sess->unix_wsi) lws_rx_flow_control(sess->unix_wsi, 1); // Resume reading from Unix sock
-            if (lws_ring_get_element(sess->unix_to_ws_ring, &sess->tail_ws))
+            while (sess->unix_to_ws.head && !lws_send_pipe_choked(wsi)) {
+                msg_node_t *node = queue_pop(&sess->unix_to_ws);
+                int m = lws_write(wsi, node->buf + LWS_PRE, node->len, LWS_WRITE_BINARY);
+                free(node);
+                if (m < 0) { return -1; }
+            }
+            if (sess->unix_to_ws.head) {
                 lws_callback_on_writable(wsi);
+            }
             break;
         case LWS_CALLBACK_CLOSED:
             if (sess) {
@@ -102,8 +128,8 @@ static int on_ws(struct lws *wsi, enum lws_callback_reasons reason, void *user, 
                 if (sess->unix_wsi) {
                     lws_set_timeout(sess->unix_wsi, PENDING_TIMEOUT_CLOSE_SEND, LWS_TO_KILL_ASYNC);
                 }
-                lws_ring_destroy(sess->ws_to_unix_ring);
-                lws_ring_destroy(sess->unix_to_ws_ring);
+                queue_clear(&sess->ws_to_unix);
+                queue_clear(&sess->unix_to_ws);
             }
             break;
         default:
@@ -116,59 +142,66 @@ static int on_raw(struct lws *wsi, enum lws_callback_reasons reason, void *user,
     UNUSED(user);
     session_t *sess = lws_get_opaque_user_data(wsi);
     switch (reason) {
-    case LWS_CALLBACK_RAW_ADOPT:
-    case LWS_CALLBACK_RAW_CONNECTED:
-        // Ready to send any queued WS messages that arrived during connect
-        if (sess && lws_ring_get_element(sess->ws_to_unix_ring, &sess->tail_unix))
-            lws_callback_on_writable(wsi);
-        break;
-    case LWS_CALLBACK_RAW_RX: {
-        if (!sess || !sess->ws_wsi) return -1;
-        if (lws_ring_get_count_free_elements(sess->unix_to_ws_ring) == 0) {
-            lws_rx_flow_control(wsi, 0); // Apply backpressure if WS client is slow
-            break;
-        }
-        struct msg amsg;
-        amsg.len = len;
-        amsg.payload = malloc(LWS_PRE + len);
-        memcpy((char *)amsg.payload + LWS_PRE, in, len);
-        lws_ring_insert(sess->unix_to_ws_ring, &amsg, 1);
-        lws_callback_on_writable(sess->ws_wsi); // Trigger WebSocket write
-        break;
-    }
-    case LWS_CALLBACK_CLIENT_WRITEABLE:
-    case LWS_CALLBACK_RAW_WRITEABLE: {
-        if (!sess) break;
-        const struct msg *pmsg = lws_ring_get_element(sess->ws_to_unix_ring, &sess->tail_unix);
-        if (!pmsg) break;
-        // Write raw bytes directly to the Unix socket
-        int m = lws_write(wsi, (unsigned char *)pmsg->payload + LWS_PRE, pmsg->len, LWS_WRITE_RAW);
-        if (m < (int)pmsg->len) return -1;
-        lws_ring_consume(sess->ws_to_unix_ring, &sess->tail_unix, NULL, 1);
-        if (sess->ws_wsi) lws_rx_flow_control(sess->ws_wsi, 1); // Resume reading from WS
-        if (lws_ring_get_element(sess->ws_to_unix_ring, &sess->tail_unix))
-            lws_callback_on_writable(wsi);
-        break;
-    }
-    case LWS_CALLBACK_RAW_CLOSE:
-        if (sess) {
-            sess->unix_wsi = NULL;
-            if (sess->ws_wsi) {
-                lws_set_timeout(sess->ws_wsi, PENDING_TIMEOUT_CLOSE_SEND, LWS_TO_KILL_ASYNC);
-            } else {
-                lws_ring_destroy(sess->ws_to_unix_ring);
-                lws_ring_destroy(sess->unix_to_ws_ring);
+        case LWS_CALLBACK_RAW_ADOPT:
+        case LWS_CALLBACK_RAW_CONNECTED:
+            if (sess) {
+                if (sess->ws_to_unix.head) {
+                    lws_callback_on_writable(wsi);
+                }
             }
-        }
-        break;
-    default:
-        break;
+            break;
+        case LWS_CALLBACK_RAW_RX:
+            if (!sess || !sess->ws_wsi) { return -1; }
+            if (!queue_push(&sess->unix_to_ws, in, len)) {
+                log_error("backend_to_ws queue full or OOM");
+                return -1;
+            }
+            lws_callback_on_writable(sess->ws_wsi);
+            break;
+        case LWS_CALLBACK_CLIENT_WRITEABLE:
+        case LWS_CALLBACK_RAW_WRITEABLE:
+            if (!sess) break;
+            while (sess->ws_to_unix.head && !lws_send_pipe_choked(wsi)) {
+                msg_node_t *node = queue_pop(&sess->ws_to_unix);
+                int m = lws_write(wsi, node->buf + LWS_PRE, node->len, LWS_WRITE_RAW);
+                free(node);
+                if (m < 0) { return -1; }
+            }
+            if (sess->ws_to_unix.head) {
+                lws_callback_on_writable(wsi);
+            }
+            break;
+        case LWS_CALLBACK_CLIENT_CONNECTION_ERROR:
+            log_error("backend socket connect error: %s", in ? (char *)in : "unknown");
+            /* fall through */
+        case LWS_CALLBACK_RAW_CLOSE:
+            if (sess) {
+                sess->unix_wsi = NULL;
+                if (sess->ws_wsi) {
+                    lws_set_timeout(sess->ws_wsi, PENDING_TIMEOUT_CLOSE_SEND, LWS_TO_KILL_ASYNC);
+                }
+            }
+            break;
+        default:
+            break;
     }
     return 0;
 }
 static struct lws_protocols protocols[] = {
-    { .name=WS_PROTO, .callback=on_ws,  .per_session_data_size=sizeof(session_t), .rx_buffer_size=4096 },
-    { .name=RAW_PROTO,.callback=on_raw, .per_session_data_size=0, .rx_buffer_size=4096 },
+    {
+        .name=WS_PROTO,
+        .callback=on_ws,
+        .per_session_data_size=sizeof(session_t),
+        .rx_buffer_size = 32768,
+        .tx_packet_size = 32768,
+    },
+    {
+        .name=RAW_PROTO,
+        .callback=on_raw,
+        .per_session_data_size=0,
+        .rx_buffer_size = 32768,
+        .tx_packet_size = 32768,
+    },
     LWS_PROTOCOL_LIST_TERM
 };
 #include <signal.h>
