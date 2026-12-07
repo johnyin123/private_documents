@@ -6,56 +6,17 @@
 #include <stdlib.h>
 #define WS_PROTO        "ws-proxy"
 #define RAW_PROTO       "unix-raw"
-
+#include "ringbuffer.h"
 #define MAX_QUEUE_BYTES (4 * 1024 * 1024) /* 4 MB max queued per direction */
-typedef struct msg_node {
-    struct msg_node *next;
-    size_t len;
-    unsigned char buf[]; /* Holds LWS_PRE padding + payload */
-} msg_node_t;
-typedef struct {
-    msg_node_t *head;
-    msg_node_t *tail;
-    size_t queued_bytes;
-} msg_queue_t;
 typedef struct {
     struct lws *ws_wsi;
     struct lws *unix_wsi;
-    msg_queue_t ws_to_unix;
-    msg_queue_t unix_to_ws;
+    char w2u[MAX_QUEUE_BYTES];
+    struct ringbuffer ws_to_unix;
+    char u2w[MAX_QUEUE_BYTES];
+    struct ringbuffer unix_to_ws;
     token_t backend;
 } session_t;
-static bool queue_push(msg_queue_t *q, const void *data, size_t len) {
-    if (q->queued_bytes + len > MAX_QUEUE_BYTES) { return false; }
-    msg_node_t *node = malloc(sizeof(msg_node_t) + LWS_PRE + len);
-    if (!node) { return false; }
-    node->next = NULL;
-    node->len = len;
-    memcpy(node->buf + LWS_PRE, data, len);
-    if (q->tail) {
-        q->tail->next = node;
-    } else {
-        q->head = node;
-    }
-    q->tail = node;
-    q->queued_bytes += len;
-    return true;
-}
-static msg_node_t *queue_pop(msg_queue_t *q) {
-    msg_node_t *node = q->head;
-    if (!node) { return NULL; }
-    q->head = node->next;
-    if (!q->head) { q->tail = NULL; }
-    q->queued_bytes -= node->len;
-    return node;
-}
-static void queue_clear(msg_queue_t *q) {
-    msg_node_t *node;
-    while ((node = queue_pop(q)) != NULL) {
-        free(node);
-    }
-    q->queued_bytes = 0;
-}
 static bool get_backend(const char *req, token_t *token) {
     const char *filename = lstrip_dup_chars(req, "/.");
     log_debug("req[%s], fn[%s]", req, filename);
@@ -73,7 +34,8 @@ static int on_ws(struct lws *wsi, enum lws_callback_reasons reason, void *user, 
         case LWS_CALLBACK_ESTABLISHED:
             memset(sess, 0, sizeof(*sess));
             sess->ws_wsi = wsi;
-            // char uri[PATH_MAX];
+            if (!rb_create(&sess->ws_to_unix, sess->w2u, sizeof(sess->w2u))) { return -1; };
+            if (!rb_create(&sess->unix_to_ws, sess->u2w, sizeof(sess->u2w))) { return -1; };
             // if (lws_hdr_copy(wsi, uri, sizeof(uri), WSI_TOKEN_GET_URI) <= 0) { return -1; }
             char val[512];
             if (lws_get_urlarg_by_name_safe(wsi, "token", val, sizeof(val)) <= 0) { return -1; }
@@ -104,7 +66,7 @@ static int on_ws(struct lws *wsi, enum lws_callback_reasons reason, void *user, 
             break;
         case LWS_CALLBACK_RECEIVE: 
             if (!sess || !sess->unix_wsi) { return -1; }
-            if (!queue_push(&sess->ws_to_unix, in, len)) {
+            if (rb_put(&sess->ws_to_unix, in, len) != len) {
                 log_error("ws_to_backend queue full or OOM");
                 return -1;
             }
@@ -112,13 +74,16 @@ static int on_ws(struct lws *wsi, enum lws_callback_reasons reason, void *user, 
             break;
         case LWS_CALLBACK_SERVER_WRITEABLE:
             if (!sess) break;
-            while (sess->unix_to_ws.head && !lws_send_pipe_choked(wsi)) {
-                msg_node_t *node = queue_pop(&sess->unix_to_ws);
-                int m = lws_write(wsi, node->buf + LWS_PRE, node->len, LWS_WRITE_BINARY);
-                free(node);
-                if (m < 0) { return -1; }
+            while (!rb_is_empty(&sess->unix_to_ws) && !lws_send_pipe_choked(wsi)) {
+                size_t l;
+                unsigned char buff[4096];
+                if ((l = rb_peek(&sess->unix_to_ws, 0, buff + LWS_PRE, sizeof(buff) - LWS_PRE))>0) {
+                    int m = lws_write(wsi, buff + LWS_PRE, l, LWS_WRITE_BINARY);
+                    if (m < 0) { return -1; }
+                    rb_drop(&sess->unix_to_ws, m);
+                }
             }
-            if (sess->unix_to_ws.head) {
+            if (!rb_is_empty(&sess->unix_to_ws)) {
                 lws_callback_on_writable(wsi);
             }
             break;
@@ -128,8 +93,6 @@ static int on_ws(struct lws *wsi, enum lws_callback_reasons reason, void *user, 
                 if (sess->unix_wsi) {
                     lws_set_timeout(sess->unix_wsi, PENDING_TIMEOUT_CLOSE_SEND, LWS_TO_KILL_ASYNC);
                 }
-                queue_clear(&sess->ws_to_unix);
-                queue_clear(&sess->unix_to_ws);
             }
             break;
         default:
@@ -145,14 +108,14 @@ static int on_raw(struct lws *wsi, enum lws_callback_reasons reason, void *user,
         case LWS_CALLBACK_RAW_ADOPT:
         case LWS_CALLBACK_RAW_CONNECTED:
             if (sess) {
-                if (sess->ws_to_unix.head) {
+                if (!rb_is_empty(&sess->ws_to_unix)) {
                     lws_callback_on_writable(wsi);
                 }
             }
             break;
         case LWS_CALLBACK_RAW_RX:
             if (!sess || !sess->ws_wsi) { return -1; }
-            if (!queue_push(&sess->unix_to_ws, in, len)) {
+            if (rb_put(&sess->unix_to_ws, in, len) != len) {
                 log_error("backend_to_ws queue full or OOM");
                 return -1;
             }
@@ -161,13 +124,16 @@ static int on_raw(struct lws *wsi, enum lws_callback_reasons reason, void *user,
         case LWS_CALLBACK_CLIENT_WRITEABLE:
         case LWS_CALLBACK_RAW_WRITEABLE:
             if (!sess) break;
-            while (sess->ws_to_unix.head && !lws_send_pipe_choked(wsi)) {
-                msg_node_t *node = queue_pop(&sess->ws_to_unix);
-                int m = lws_write(wsi, node->buf + LWS_PRE, node->len, LWS_WRITE_RAW);
-                free(node);
-                if (m < 0) { return -1; }
+            while (!rb_is_empty(&sess->ws_to_unix) && !lws_send_pipe_choked(wsi)) {
+                size_t l;
+                unsigned char buff[4096];
+                if ((l = rb_peek(&sess->ws_to_unix, 0, buff + LWS_PRE, sizeof(buff) - LWS_PRE))>0) {
+                    int m = lws_write(wsi, buff + LWS_PRE, l, LWS_WRITE_RAW);
+                    if (m < 0) { return -1; }
+                    rb_drop(&sess->ws_to_unix, m);
+                }
             }
-            if (sess->ws_to_unix.head) {
+            if (!rb_is_empty(&sess->ws_to_unix)) {
                 lws_callback_on_writable(wsi);
             }
             break;
