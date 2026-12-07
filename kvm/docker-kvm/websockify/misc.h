@@ -34,7 +34,7 @@ static inline int create_tcp_server(const char *addr, int port, int backlog) {
 static inline int create_unix_server(const char *path, mode_t mode, int backlog) {
     struct sockaddr_un addr = { .sun_family = AF_UNIX, };
     if (strlen(path) >= sizeof(addr.sun_path)) { errno = ENAMETOOLONG; return -1; }
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     if (fd < 0) { return -1; }
     if (fchmod(fd, mode) == -1) { goto error; }
     snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", path);

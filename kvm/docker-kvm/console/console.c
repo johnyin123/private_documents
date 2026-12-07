@@ -3,6 +3,7 @@
 #include <libvirt/libvirt.h>
 #include <libvirt/virterror.h>
 #include <signal.h>
+#include <poll.h>
 #include "misc.h"
 #define VM_WAIT_SEC    10
 #define BUFFER_SIZE    4096
@@ -15,9 +16,8 @@ struct console_ctx {
     virConnectPtr virt_conn;
     virDomainPtr domain;
     virStreamPtr stream;
-    int srv_fd;
-    int cli_fd;
-    int cli_watch;
+    struct { struct stat srv_stat; int srv_fd; };
+    struct { int cli_fd; int cli_watch; };
     bool stream_opened:1;
     bool session_active:1;
     char uuid[VIR_UUID_STRING_BUFLEN];
@@ -51,7 +51,7 @@ static int send_all(int fd, const void *buf, size_t len) {
     return 0;
 }
 /* Callback triggered when the libvirt console stream has data to read or errors */
-static void stream_event_cb(virStreamPtr stream, int events, void *opaque) {
+static void on_stream_event(virStreamPtr stream, int events, void *opaque) {
     struct console_ctx *ctx = opaque;
     char buffer[BUFFER_SIZE];
     if (events & VIR_STREAM_EVENT_READABLE) {
@@ -84,7 +84,7 @@ static void stream_event_cb(virStreamPtr stream, int events, void *opaque) {
     }
 }
 /* Callback triggered when the UNIX socket client sends data or disconnects */
-static void client_event_cb(int watch, int fd, int events, void *opaque) {
+static void on_client_event(int watch, int fd, int events, void *opaque) {
     (void)watch;
     struct console_ctx *ctx = opaque;
     char buffer[BUFFER_SIZE];
@@ -135,7 +135,7 @@ static void guest_check_timer_cb(int timer, void *opaque) {
         ctx->session_active = false;
     }
 }
-static int context_init(struct console_ctx *ctx, const char *uri, const char *uuid) {
+static int ctx_init(struct console_ctx *ctx, const char *uri, const char *uuid) {
     *ctx = (struct console_ctx){ .srv_fd = -1, .cli_fd = -1, .cli_watch = -1, };
     if (!uuid || strlen(uuid) != VIR_UUID_STRING_BUFLEN - 1) {
         log_error("Invalid UUID: %s", uuid ? uuid : "(null)");
@@ -146,13 +146,11 @@ static int context_init(struct console_ctx *ctx, const char *uri, const char *uu
         log_error("Socket path too long");
         return -1;
     }
-    ctx->virt_conn = virConnectOpen(uri);
-    if (!ctx->virt_conn) {
+    if ((ctx->virt_conn = virConnectOpen(uri)) == NULL) {
         log_error("Cannot connect to libvirt: %s", virGetLastErrorMessage());
         return -1;
     }
-    ctx->domain = virDomainLookupByUUIDString(ctx->virt_conn, uuid);
-    if (!ctx->domain) {
+    if ((ctx->domain = virDomainLookupByUUIDString(ctx->virt_conn, uuid)) == NULL) {
         log_error("Cannot find VM %s: %s", uuid, virGetLastErrorMessage());
         return -1;
     }
@@ -160,20 +158,22 @@ static int context_init(struct console_ctx *ctx, const char *uri, const char *uu
         log_error("VM is not running");
         return -1;
     }
-    ctx->srv_fd = create_unix_server(ctx->socket_path, 0600, 8);
-    if (ctx->srv_fd < 0) {
+    ;
+    if ((ctx->srv_fd = create_unix_server(ctx->socket_path, 0600, 8)) < 0) {
         log_error("Cannot create UNIX socket %s: %s", ctx->socket_path, strerror(errno));
+        return -1;
+    }
+    if (fstat(ctx->srv_fd, &ctx->srv_stat) < 0) {
+        log_error("fstat %s: %s", ctx->socket_path, strerror(errno));
         return -1;
     }
     log_info("Socket server created: %s", ctx->socket_path);
     return 0;
 }
-static void context_cleanup(struct console_ctx *ctx) {
+static void ctx_cleanup(struct console_ctx *ctx) {
     if (ctx->cli_fd >= 0) { close(ctx->cli_fd); }
     if (ctx->stream) {
-        if (ctx->stream_opened) {
-            virStreamAbort(ctx->stream);
-        }
+        if (ctx->stream_opened) { virStreamAbort(ctx->stream); }
         virStreamFree(ctx->stream);
     }
     if (ctx->srv_fd >= 0) { close(ctx->srv_fd); }
@@ -184,10 +184,30 @@ static void context_cleanup(struct console_ctx *ctx) {
 }
 static int console_session(struct console_ctx *ctx) {
     int timer_id = -1;
-    ctx->cli_fd = accept4(ctx->srv_fd, NULL, NULL, SOCK_CLOEXEC | SOCK_NONBLOCK);
-    if (ctx->cli_fd < 0) {
-        if (errno != EINTR) { log_error("Accept failed: %s", strerror(errno)); }
-        return -1;
+    struct pollfd pfd = { .fd = ctx->srv_fd, .events = POLLIN };
+    for(;;) {
+        int ret = poll(&pfd, 1, 1000);
+        if (ret < 0) {
+            if (errno == EINTR) continue;
+            log_error("Poll failed: %s", strerror(errno));
+            return -1;
+        }
+        if (ret > 0 && (pfd.revents & POLLIN)) {
+            ctx->cli_fd = accept4(ctx->srv_fd, NULL, NULL, SOCK_CLOEXEC | SOCK_NONBLOCK);
+            if (ctx->cli_fd < 0) {
+                log_error("Accept failed: %s", strerror(errno));
+                return -2;
+            }
+            break;
+        }
+        /* Check every <= 1s if socket file was deleted or replaced by a new process */
+        struct stat path_st;
+        if (stat(ctx->socket_path, &path_st) < 0 || ctx->srv_stat.st_ino != path_st.st_ino || ctx->srv_stat.st_dev != path_st.st_dev) {
+            log_error("Socket [%s] deleted or replaced by new process. Exiting...", ctx->socket_path);
+            close(ctx->srv_fd);
+            // Do NOT unlink(SOCK_PATH) so we don't delete the new process's socket
+            exit(EXIT_SUCCESS);
+        }
     }
     log_info("Client connected to VM %s", ctx->uuid);
     ctx->stream = virStreamNew(ctx->virt_conn, VIR_STREAM_NONBLOCK);
@@ -200,11 +220,11 @@ static int console_session(struct console_ctx *ctx) {
         goto cleanup;
     }
     ctx->stream_opened = true;
-    if (virStreamEventAddCallback(ctx->stream, VIR_STREAM_EVENT_READABLE | VIR_STREAM_EVENT_ERROR | VIR_STREAM_EVENT_HANGUP, stream_event_cb, ctx, NULL) < 0) {
+    if (virStreamEventAddCallback(ctx->stream, VIR_STREAM_EVENT_READABLE | VIR_STREAM_EVENT_ERROR | VIR_STREAM_EVENT_HANGUP, on_stream_event, ctx, NULL) < 0) {
         log_error("Cannot register stream callback: %s", virGetLastErrorMessage());
         goto cleanup;
     }
-    ctx->cli_watch = virEventAddHandle(ctx->cli_fd, VIR_EVENT_HANDLE_READABLE | VIR_EVENT_HANDLE_ERROR | VIR_EVENT_HANDLE_HANGUP, client_event_cb, ctx, NULL);
+    ctx->cli_watch = virEventAddHandle(ctx->cli_fd, VIR_EVENT_HANDLE_READABLE | VIR_EVENT_HANDLE_ERROR | VIR_EVENT_HANDLE_HANGUP, on_client_event, ctx, NULL);
     if (ctx->cli_watch < 0) {
         log_error("Cannot register client socket watch");
         goto cleanup;
@@ -262,14 +282,10 @@ int main(int argc, char **argv) {
         return EXIT_FAILURE;
     }
     struct console_ctx ctx;
-    if (context_init(&ctx, argv[1], argv[2]) < 0) {
-        context_cleanup(&ctx);
-        return EXIT_FAILURE;
+    int rc = 0;
+    if ((rc = ctx_init(&ctx, argv[1], argv[2])) >= 0) {
+        rc = console_session(&ctx);
     }
-    while (g_running) {
-        if (console_session(&ctx) < 0) { break; }
-        break; /* One client session, as in the original */
-    }
-    context_cleanup(&ctx);
-    return EXIT_SUCCESS;
+    ctx_cleanup(&ctx);
+    return rc;
 }
