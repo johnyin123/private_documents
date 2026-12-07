@@ -39,6 +39,7 @@ const terminal = new Terminal();
 const fitAddon = new FitAddon.FitAddon();
 terminal.loadAddon(fitAddon);
 terminal.open(terminalContainer);
+terminal.focus();
 fitAddon.fit();
 window.addEventListener('resize', () => {
     fitAddon.fit();
