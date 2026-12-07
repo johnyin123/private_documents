@@ -49,9 +49,10 @@ echo "need jq,socat,qemu-img(qemu-block-extra),ssh(libvirt open),supervisorctl,o
 APT="apt -y ${PROXY:+--option Acquire::http::Proxy=\"${PROXY}\" }--no-install-recommends"
 \${APT} update
 \${APT} install wget jq openssh-client socat qemu-utils qemu-block-extra openssl 
+\${APT} install libwebsockets19t64
 \${APT} install libjansson4 libjwt2 libldap2 # for nginx
 \${APT} install libpython3.13 # for console
-\${APT} install python3 supervisor websockify
+\${APT} install python3 supervisor # websockify
 \${APT} install gunicorn python3-flask python3-libvirt
 \${APT} install python3-pycdlib python3-ldap3 python3-jwt python3-etcd3gw python3-requests
 # apt -y install libvirt-dev && python3 -m venv venv-full
@@ -106,7 +107,7 @@ location ~* .(favicon.ico)$ { access_log off; log_not_found off; return 200 '<sv
 EODOC
     mkdir -p ${target}/nginx/http-enabled && cat <<'EODOC'| grep -v '^\s*#.*$' > ${target}/nginx/http-enabled/api_auth.conf
 upstream real_api_auth {
-    server unix:/tmp/auth.sock;
+    server unix:/tmp/api_auth.sock;
     keepalive 16;
 }
 server {
@@ -429,6 +430,7 @@ chown=${username}:${username}
 supervisor.rpcinterface_factory = supervisor.rpcinterface:make_main_rpcinterface
 [supervisorctl]
 serverurl=unix:///var/run/supervisor.sock ; must match the [unix_http_server] file path
+# command=websockify --token-plugin TokenFile --token-source ${TOKEN_DIR} --unix-listen=/tmp/websockify.sock
 EOF
     mkdir -p ${target} && cat <<EODOC |  grep -v '^\s*#.*$' > ${target}/supervisord.conf
 [supervisord]
@@ -452,7 +454,7 @@ stdout_logfile_maxbytes=0
 stderr_logfile_maxbytes=0
 
 [program:websockify]
-command=websockify --token-plugin TokenFile --token-source ${TOKEN_DIR} --unix-listen=/tmp/websockify.sock
+command=/app/websockify -t ${TOKEN_DIR} -u /tmp/websockify.sock
 autostart=true
 autorestart=true
 startretries=10
@@ -466,7 +468,7 @@ stderr_logfile_maxbytes=0
 [program:api_auth]
 umask=0022
 environment=JWT_PUBKEY=${JWT_PUBKEY},JWT_PRIKEY=${JWT_PRIKEY}
-command=gunicorn --chdir /auth --bind unix:/tmp/auth.sock --umask 077 --max-requests 50000 --preload --workers=1 --threads=2 --access-logformat 'JWT %%(r)s %%(s)s %%(M)sms len=%%(B)s' --access-logfile='-' 'api_auth:create_app()'
+command=gunicorn --chdir /app --bind unix:/tmp/api_auth.sock --umask 077 --max-requests 50000 --preload --workers=1 --threads=2 --access-logformat 'JWT %%(r)s %%(s)s %%(M)sms len=%%(B)s' --access-logfile='-' 'api_auth:create_app()'
 autostart=true
 autorestart=true
 startretries=5
@@ -580,10 +582,9 @@ EOF
         tar -C ${tmp_dir} -c ${INIT_TPL[@]} ${INIT_DBS[@]} | gzip > ${type}-${arch}/docker/app/init_env.tgz
         rm -rf ${tmp_dir}
     }
-    mkdir -p ${type}-${arch}/docker/auth
     log "Pre chroot exit"
     ./tpl_overlay.sh -t ${type}-${arch}.baseimg.tpl -r ${type}-${arch}.rootfs --upper ${type}-${arch}/docker
-    log "chroot ${type}-${arch}.rootfs,(copy app/auth) exit continue build"
+    log "chroot ${type}-${arch}.rootfs,(copy app) exit continue build"
     chroot ${type}-${arch}.rootfs /usr/bin/env -i SHELL=/bin/bash PS1="\u@DOCKER-${arch}:\w$" TERM=${TERM:-} COLORTERM=${COLORTERM:-} /bin/bash --noprofile --norc -o vi || true
     log "exit ${type}-${arch}.rootfs"
     ./tpl_overlay.sh -r ${type}-${arch}.rootfs -u

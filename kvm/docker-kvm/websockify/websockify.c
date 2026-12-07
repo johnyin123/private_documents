@@ -186,7 +186,7 @@ int main(int argc, char **argv) {
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);
     signal(SIGPIPE, SIG_IGN);
-    lws_set_log_level(LLL_ERR | LLL_WARN | LLL_NOTICE, NULL);
+    lws_set_log_level(LLL_ERR | LLL_WARN, NULL); // LLL_NOTICE
     struct lws_context_creation_info info = { .iface = g_env.ip_str, .port = g_env.port, .protocols = protocols, .gid = -1, .uid = -1, };
     if (g_env.socket_path[0] != '\0') {
         info.options = LWS_SERVER_OPTION_UNIX_SOCK;
