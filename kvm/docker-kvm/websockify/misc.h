@@ -22,7 +22,9 @@ static inline int create_tcp_server(const char *addr, int port, int backlog) {
     setsockopt(srv_sock, SOL_SOCKET, SO_REUSEADDR, (void *)&(int){1}, sizeof(int));
     if(bind(srv_sock,(struct sockaddr*)&sa,sizeof(sa))<0 || listen(srv_sock, backlog)<0) {
         log_error("create socket %s", strerror(errno));
+        int saved_errno = errno;
         close(srv_sock);
+        errno = saved_errno;
         return -1;
     }
     return srv_sock;
@@ -40,6 +42,7 @@ static inline int create_unix_server(const char *path, mode_t mode, int backlog)
     if ((bind(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) || (listen(fd, backlog) < 0)) { goto error; }
     return fd;
 error:
+    log_error("create socket %s", strerror(errno));
     int saved_errno = errno;
     close(fd);
     errno = saved_errno;
@@ -52,7 +55,7 @@ static inline int connect_unix_socket(const char *socket_path) {
     strncpy(addr.sun_path, socket_path, sizeof(addr.sun_path) - 1);
     if(connect(unix_fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
         int saved_errno = errno;
-        fprintf(stderr, "connect socket %s, %s", socket_path, strerror(errno));
+        log_error("connect socket %s, %s", socket_path, strerror(errno));
         close(unix_fd);
         errno = saved_errno;
         return -1;
