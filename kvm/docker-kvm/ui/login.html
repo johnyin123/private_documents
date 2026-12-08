@@ -1,6 +1,5 @@
 <!DOCTYPE html>
-<html>
-<head><meta charset="utf-8"><title>Login</title>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Login</title>
 <style>
 :root {
   --bg-color: #181a1e;
@@ -53,6 +52,16 @@ body {
 .form button:hover,.form button:active,.form button:focus {
   background: #43A047;
 }
+.form button:disabled {
+  background: #9E9E9E;
+  cursor: not-allowed;
+}
+.error-msg {
+  color: #d32f2f;
+  font-size: 13px;
+  margin-top: 12px;
+  min-height: 18px;
+}
 </style>
 </head>
 <body>
@@ -61,55 +70,66 @@ body {
   <form id="jwtForm" class="login-form">
    <input type="text" placeholder="username" name="username" autofocus required/>
    <input type="password" placeholder="password" name="password" required/>
-   <button type="submit">login</button>
+   <button type="submit" id="submitBtn">login</button>
+   <div id="errorMsg" class="error-msg" role="alert"></div>
   </form>
  </div>
 </div>
 <script language="javascript">
-function GetURLParameter(name) {
- const parms = new URLSearchParams(window.location.search);
- return parms.has(name) ? parms.get(name) : "";
-}
-function SetCookieWithExpire(name, value, secs) {
-  const date = new Date();
-  date.setTime(date.getTime() + (secs * 1000));
-  const expires = "expires=" + date.toUTCString();
-  document.cookie = `${name}=${value}; ${expires}; path=/`;
-}
-function SetCrossSubdomainCookie(name, value, secs) {
-  function isDomainName(hostname) {
-    return /[a-z]/i.test(hostname);
+function getSafeReturnUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const returnUrl = params.get("return_url") || "";
+  // Only allow relative paths starting with a single '/' to prevent open redirects
+  if (returnUrl.startsWith("/") && !returnUrl.startsWith("//")) {
+    return returnUrl;
   }
+  return "/";
+}
+function setCrossSubdomainCookie(name, value, secs) {
   var expires = "";
   if (secs) {
-    var date = new Date();
+    const date = new Date();
     date.setTime(date.getTime() + (secs * 1000));
     expires = "; expires=" + date.toUTCString();
   }
-  var domainName = "";
-  if (isDomainName(document.domain)) {
-    domainName = "; domain=" + document.domain.match(/[^.]*\.[^.]*$/)[0];
+  const hostname = window.location.hostname;
+  let domainAttr = "";
+  // Apply domain attribute only for non-IP hostnames (not localhost/IPv4)
+  if (/[a-z]/i.test(hostname) && hostname !== "localhost") {
+    const rootDomain = hostname.match(/[^.]*\.[^.]*$/)?.[0];
+    if (rootDomain) {
+      domainAttr = "; domain=" + rootDomain;
+    }
   }
-  document.cookie = name + "=" + encodeURIComponent(value) + expires + domainName + "; path=/; SameSite=Lax; Secure";
+  const secureAttr = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${name}=${encodeURIComponent(value)}${expires}${domainAttr}; path=/; SameSite=Lax${secureAttr}`;
 }
-const form=document.getElementById("jwtForm");
-const login = "/api/login";
-var caller = GetURLParameter("return_url");
-form.addEventListener("submit", function(ev) {
- ev.preventDefault();
- var params = new FormData(document.getElementById("jwtForm"));
- var jstr = JSON.stringify(Object.fromEntries(params.entries()));
- fetch(login, { method: "POST", body: jstr }).then(resp => {
-  if (!resp.ok) { return resp.text().then(text => { throw new Error("code:"+resp.status+",msg:"+text); }); }
-  return resp.json();
- }).then(res => {
-  SetCrossSubdomainCookie('token', res.token, res.expires);
-  if (caller.length === 0) { caller="/"; }
-  location.href=caller;
-  return;
- }).catch(error => {
-  alert("Error:"+error);
- });
+const form = document.getElementById("jwtForm");
+const submitBtn = document.getElementById("submitBtn");
+const errorMsg = document.getElementById("errorMsg");
+const loginEndpoint = "/api/login";
+form.addEventListener("submit", async function (ev) {
+  ev.preventDefault();
+  errorMsg.textContent = "";
+  submitBtn.disabled = true;
+  submitBtn.textContent = "logging in...";
+  const formData = new FormData(form);
+  const payload = JSON.stringify(Object.fromEntries(formData.entries()));
+
+  try {
+    const resp = await fetch(loginEndpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: payload });
+    if (!resp.ok) {
+      const text = await resp.text();
+      throw new Error(text || `Login failed (${resp.status})`);
+    }
+    const res = await resp.json();
+    setCrossSubdomainCookie("token", res.token, res.expires);
+    window.location.href = getSafeReturnUrl();
+  } catch (error) {
+    errorMsg.textContent = error.message;
+    submitBtn.disabled = false;
+    submitBtn.textContent = "login";
+  }
 });
 </script>
 </body>
