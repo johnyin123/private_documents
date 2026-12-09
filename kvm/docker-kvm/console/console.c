@@ -141,7 +141,7 @@ static int ctx_init(struct console_ctx *ctx, const char *uri, const char *uuid) 
         log_error("Invalid UUID: %s", uuid ? uuid : "(null)");
         return -1;
     }
-    snprintf(ctx->uuid, sizeof(ctx->uuid), "%s", uuid);
+    STR_CPY(ctx->uuid, sizeof(ctx->uuid), uuid);
     if (snprintf(ctx->socket_path, sizeof(ctx->socket_path), "/tmp/.display.%s", uuid) >= (int)sizeof(ctx->socket_path)) {
         log_error("Socket path too long");
         return -1;

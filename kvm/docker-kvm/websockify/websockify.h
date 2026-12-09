@@ -55,10 +55,10 @@ static inline int parse_command_line(int argc, char **argv) {
     int opt, option_index;
     while ((opt = getopt_long(argc, argv, opt_short, opt_long, &option_index)) != -1) {
         switch (opt) {
-            case 'l': snprintf(g_env.ip_str, ARRAY_LEN(g_env.ip_str), "%s", optarg); break;
+            case 'l': STR_CPY(g_env.ip_str, ARRAY_LEN(g_env.ip_str), optarg); break;
             case 'p': g_env.port = strtol(optarg, NULL, 10); break;
-            case 'u': snprintf(g_env.socket_path, ARRAY_LEN(g_env.socket_path), "%s", optarg); break;
-            case 't': snprintf(g_env.token_path, ARRAY_LEN(g_env.token_path), "%s", optarg); break;
+            case 'u': STR_CPY(g_env.socket_path, ARRAY_LEN(g_env.socket_path), optarg); break;
+            case 't': STR_CPY(g_env.token_path, ARRAY_LEN(g_env.token_path), optarg); break;
             case 'h': usage(argv[0]); exit(0);
             case 256: fprintf(stdout, "version\n"); exit(0);
             default:  usage(argv[0]); exit(1);

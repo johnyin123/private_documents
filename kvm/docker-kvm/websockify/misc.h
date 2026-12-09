@@ -37,7 +37,7 @@ static inline int create_unix_server(const char *path, mode_t mode, int backlog)
     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     if (fd < 0) { return -1; }
     if (fchmod(fd, mode) == -1) { goto error; }
-    snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", path);
+    STR_CPY(addr.sun_path, sizeof(addr.sun_path), path);
     if (unlink(path) < 0 && errno != ENOENT) { goto error; }
     if ((bind(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) || (listen(fd, backlog) < 0)) { goto error; }
     return fd;
