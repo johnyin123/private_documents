@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -o nounset -o pipefail -o errexit
 readonly DIRNAME="$(readlink -f "$(dirname "$0")")"
-VERSION+=("009104fe[2026-05-27T12:54:51+08:00]:build_libgd.sh")
+VERSION+=("d07c596d[2026-06-03T13:08:04+08:00]:build_libgd.sh")
 log() { echo "$(tput setaf 141)$*$(tput sgr0)" >&2; }
 
 MYCROSS=${MYCROSS:-}  # x86_64-w64-mingw32 / i686-w64-mingw32 / aarch64-linux-gnu
@@ -17,7 +17,7 @@ WIN_TGT=linux-x86_64
     MUSL_CFLAGS="-D_FILE_OFFSET_BITS=64"
 }
 cat <<'EOF' >&2
-KTLS=1 ./build_deps.sh [output libdir]
+KTLS=1 ./build_libgd.sh [output libdir]
 MYCROSS=aarch64-linux-gnu ./build_deps.sh [output libdir]
         i686-w64-mingw32
         x86_64-w64-mingw32

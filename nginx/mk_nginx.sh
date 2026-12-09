@@ -8,7 +8,7 @@ if [[ ${DEBUG-} =~ ^1|yes|true$ ]]; then
     export PS4='[\D{%FT%TZ}] ${BASH_SOURCE}:${LINENO}: ${FUNCNAME[0]:+${FUNCNAME[0]}(): }'
     set -o xtrace
 fi
-VERSION+=("55289cf7[2026-12-07T14:44:12+08:00]:mk_nginx.sh")
+VERSION+=("c78e844a[2026-12-09T10:10:02+08:00]:mk_nginx.sh")
 
 # dpkg --add-architecture arm64 && apt update && apt install libc6:arm64 libcrypt-dev:arm64
 
@@ -28,8 +28,6 @@ NGX_GROUP=${NGX_GROUP:-nginx}
 SEC_LD_OPTS="-Wl,-z,relro -Wl,-z,now"
 CC_OPTS=${CC_OPTS:-"-DPCRE2_STATIC -DLIBEXSLT_STATIC -DLIBXSLT_STATIC -DLIBXML_STATIC -O2 -fstack-protector-strong -Wformat -Werror=format-security -fPIC -I${MYLIB_DEPS}/include -I${MYLIB_DEPS}/include/libxml2 -I${MYLIB_DEPS}/include/quickjs"}
 LD_OPTS=${LD_OPTS:-"-Wl,-Bstatic -lsqlite3 -lcrypt -lbrotlienc -lbrotlidec -lbrotlicommon -Wl,-Bdynamic ${SEC_LD_OPTS:-} -fPIC -L${MYLIB_DEPS}/lib -L${MYLIB_DEPS}/lib/quickjs -lexslt -lxslt -lxml2 -lgd -lwebp -lsharpyuv -lpng -ljpeg -lm"}
-opt_enable "${AUTH_JWT}" && { LD_OPTS="${LD_OPTS} -ljwt -ljansson -lssl -lcrypto" }
-opt_enable "${AUTH_LDAP}" && { LD_OPTS="${LD_OPTS} -lldap -llber -lssl -lcrypto" }
 # Performance Improvement with kTLS, 10%
 # enable ktls, --with-openssl=/openssl-3.0.0 --with-openssl-opt=enable-ktls
 # kTLS, need kernel > 4.17(best 5.10 with CONFIG_TLS=m/y, Ubuntu 21.04) & openssl > 3.0.0 & nginx > 1.21.4
@@ -305,6 +303,9 @@ opt_enable "${AUTH_JWT}" && {
     log "jwt set CC_OPTS -DNGX_LINKED_LIST_COOKIES=1"
     CC_OPTS="${CC_OPTS} -DNGX_LINKED_LIST_COOKIES=1"
 }
+opt_enable "${AUTH_JWT}" && { LD_OPTS="${LD_OPTS} -ljwt -ljansson -lssl -lcrypto"; }
+opt_enable "${AUTH_LDAP}" && { LD_OPTS="${LD_OPTS} -lldap -llber -lssl -lcrypto"; }
+
 for mod in "${!STATIC_MODULES[@]}"; do
     EXT_MODULES+=("--add-module=${mod}")
 done
