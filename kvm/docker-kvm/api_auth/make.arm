@@ -1,0 +1,7 @@
+CROSS_COMPILE=aarch64-linux-gnu-
+EXE     ?=api_auth
+CFLAGS  +=-Wno-unused-parameter
+CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-loops
+LDFLAGS +=-lfcgi -lldap -llber -ljwt -ljansson -lssl -lcrypto
+INC_PATH+=-I./mylibs.linux-aarch64/include
+LIB_PATH+=-L./mylibs.linux-aarch64/lib

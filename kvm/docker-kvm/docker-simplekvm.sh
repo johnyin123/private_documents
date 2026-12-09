@@ -106,6 +106,8 @@ EODOC
     mkdir -p ${target}/nginx/http-enabled && cat <<'EODOC'| grep -v '^\s*#.*$' > ${target}/nginx/http-enabled/favicon.inc
 location ~* .(favicon.ico)$ { access_log off; log_not_found off; return 200 '<svg width="104" height="104" fill="none" xmlns="http://www.w3.org/2000/svg"><rect width="104" height="104" rx="18" fill="url(#a)"/><path fill-rule="evenodd" clip-rule="evenodd" d="M56 26a4.002 4.002 0 0 1-3 3.874v5.376h15a3 3 0 0 1 3 3v23a3 3 0 0 1-3 3h-8.5v4h3a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-21a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2h3v-4H36a3 3 0 0 1-3-3v-23a3 3 0 0 1 3-3h15v-5.376A4.002 4.002 0 0 1 52 22a4 4 0 0 1 4 4zM21.5 50.75a7.5 7.5 0 0 1 7.5-7.5v15a7.5 7.5 0 0 1-7.5-7.5zm53.5-7.5a7.5 7.5 0 0 1 0 15v-15zM46.5 50a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0zm14.75 3.75a3.75 3.75 0 1 0 0-7.5 3.75 3.75 0 0 0 0 7.5z" fill="#fff"/><defs><linearGradient id="a" x1="104" y1="0" x2="0" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#34C724"/><stop offset="1" stop-color="#62D256"/></linearGradient></defs></svg>'; }
 EODOC
+#    location =/api/login { proxy_cache off; proxy_pass http://real_api_auth; }
+#    location =/api/refresh { proxy_cache off; proxy_pass http://real_api_auth; }
     mkdir -p ${target}/nginx/http-enabled && cat <<'EODOC'| grep -v '^\s*#.*$' > ${target}/nginx/http-enabled/api_auth.conf
 upstream real_api_auth {
     server unix:/tmp/api_auth.sock;
@@ -114,8 +116,18 @@ upstream real_api_auth {
 server {
     listen unix:/tmp/authsrv.sock;
     server_name _;
-    location =/api/login { proxy_cache off; proxy_pass http://real_api_auth; }
-    location =/api/refresh { proxy_cache off; proxy_pass http://real_api_auth; }
+    location = /api/login {
+        proxy_cache off;
+        if ($request_method !~ ^(POST)$) { return 405; }
+        include /etc/nginx/fastcgi_params;
+        fastcgi_pass real_api_auth;
+    }
+    location = /api/refresh {
+        proxy_cache off;
+        if ($request_method !~ ^(GET)$) { return 405; }
+        include /etc/nginx/fastcgi_params;
+        fastcgi_pass real_api_auth;
+    }
     location / {
         auth_jwt_enabled on;
         auth_jwt_redirect off;
@@ -433,6 +445,7 @@ supervisor.rpcinterface_factory = supervisor.rpcinterface:make_main_rpcinterface
 serverurl=unix:///var/run/supervisor.sock ; must match the [unix_http_server] file path
 # command=websockify --token-plugin TokenFile --token-source ${TOKEN_DIR} --unix-listen=/tmp/websockify.sock
 EOF
+#command=gunicorn --chdir /app --bind unix:/tmp/api_auth.sock --umask 077 --max-requests 50000 --preload --workers=1 --threads=2 --access-logformat 'JWT %%(r)s %%(s)s %%(M)sms len=%%(B)s' --access-logfile='-' 'api_auth:create_app()'
     mkdir -p ${target} && cat <<EODOC |  grep -v '^\s*#.*$' > ${target}/supervisord.conf
 [supervisord]
 nodaemon=true
@@ -468,8 +481,8 @@ stderr_logfile_maxbytes=0
 
 [program:api_auth]
 umask=0022
-environment=JWT_PUBKEY=${JWT_PUBKEY},JWT_PRIKEY=${JWT_PRIKEY}
-command=gunicorn --chdir /app --bind unix:/tmp/api_auth.sock --umask 077 --max-requests 50000 --preload --workers=1 --threads=2 --access-logformat 'JWT %%(r)s %%(s)s %%(M)sms len=%%(B)s' --access-logfile='-' 'api_auth:create_app()'
+environment=LDAP_BASE_DN="${LDAP_BASE_DN:-ou=people,dc=neusoft,dc=internal}",JWT_PUBKEY=${JWT_PUBKEY},JWT_PRIKEY=${JWT_PRIKEY}
+command=/app/api_auth --sock /tmp/api_auth.sock
 autostart=true
 autorestart=true
 startretries=5
