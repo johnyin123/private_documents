@@ -1,0 +1,6 @@
+CROSS_COMPILE=aarch64-linux-gnu-
+EXE     ?=console.aarch64
+CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-loops
+LIBFLAGS+=`pkg-config --libs libvirt`
+LIBFLAGS+=-Wl,-rpath,./
+LDFLAGS +=-static-libgcc -static-libstdc++
