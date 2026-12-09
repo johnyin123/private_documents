@@ -1,5 +1,5 @@
 CROSS_COMPILE=
-EXE     ?=api_auth
+EXE     ?=api_auth.x86_64
 CFLAGS  +=-Wno-unused-parameter
 CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -march=native -funroll-loops
 LDFLAGS +=-lfcgi -lldap -llber -ljwt -ljansson -lssl -lcrypto

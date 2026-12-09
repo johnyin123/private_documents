@@ -1,5 +1,5 @@
 CROSS_COMPILE=aarch64-linux-gnu-
-EXE     ?=api_auth
+EXE     ?=api_auth.aarch64
 CFLAGS  +=-Wno-unused-parameter
 CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-loops
 LDFLAGS +=-lfcgi -lldap -llber -ljwt -ljansson -lssl -lcrypto
