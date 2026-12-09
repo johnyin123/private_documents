@@ -106,7 +106,7 @@ static int api_refresh(FCGX_Request *req, const char *srv_url, const char *base_
     char buf[MAX_POST_JSON], user[128];
     const char *auth_hdr = FCGX_GetParam("HTTP_AUTHORIZATION", req->envp);
     if (!auth_hdr || strncmp(auth_hdr, "Bearer ", 7) != 0) {
-        if (!get_cookie_value(req, "buf", buf, sizeof(buf))) {
+        if (!get_cookie_value(req, "token", buf, sizeof(buf))) {
             log_error("refresh no found auth header");
             return SEND_RESPONSE(req, HTTP401, MSG_HTTP401);
         }
