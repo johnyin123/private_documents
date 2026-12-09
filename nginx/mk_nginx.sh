@@ -8,7 +8,7 @@ if [[ ${DEBUG-} =~ ^1|yes|true$ ]]; then
     export PS4='[\D{%FT%TZ}] ${BASH_SOURCE}:${LINENO}: ${FUNCNAME[0]:+${FUNCNAME[0]}(): }'
     set -o xtrace
 fi
-VERSION+=("1c092cda[2026-11-18T14:49:14+08:00]:mk_nginx.sh")
+VERSION+=("55289cf7[2026-12-07T14:44:12+08:00]:mk_nginx.sh")
 
 # dpkg --add-architecture arm64 && apt update && apt install libc6:arm64 libcrypt-dev:arm64
 
@@ -436,7 +436,7 @@ ExecReload=/bin/kill -s HUP $MAINPID
 KillSignal=SIGQUIT
 TimeoutStopSec=5
 KillMode=process
-PrivateTmp=true
+# PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target
