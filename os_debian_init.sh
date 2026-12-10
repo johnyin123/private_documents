@@ -16,7 +16,7 @@ set -o errtrace  # trace ERR through 'time command' and other functions
 set -o nounset   ## set -u : exit the script if you try to use an uninitialised variable
 set -o errexit   ## set -e : exit the script if any statement returns a non-true return value
 
-VERSION+=("fd545c64[2026-12-03T09:47:05+08:00]:os_debian_init.sh")
+VERSION+=("c78e844a[2026-12-09T10:10:02+08:00]:os_debian_init.sh")
 # liveos: debian_build /tmp/rootfs "" "linux-image-${INST_ARCH:-amd64},live-boot,systemd-sysv"
 # docker: debian_build /tmp/rootfs /tmp/cache "systemd-container,..."
 # INST_ARCH=amd64
@@ -672,8 +672,8 @@ func SetTitle()
         call setline(61, "#define log_info(fmt,args...)   { if(trace_level && *trace_level>=LOG_INFO)  fprintf(stderr, GREEN \"INFO \" RESET \" %s:%d \" fmt \"\\n\", __FILE__, __LINE__, ##args); }")
         call setline(62, "#define log_error(fmt,args...)  { if(trace_level && *trace_level>=LOG_ERR)   fprintf(stderr, RED   \"ERROR\" RESET \" %s:%d \" fmt \"\\n\", __FILE__, __LINE__, ##args); }")
         call setline(63, "#endif")
-        call setline(64, "#define CPY_MEM_STR(dst, dst_size, src, src_size) { int __w = snprintf(dst, dst_size, \"%.*s\", (int)src_size, src); if ((size_t)__w != src_size) { log_error(\"CPY_MEM_STR dst_size(%zu) != %zu\", (size_t)dst_size, (size_t)src_size); } }")
-        call setline(65, "#define STR_CPY(dst, dst_size, src) { int __w = snprintf(dst, dst_size, \"%s\", src); if (__w <= 0 || (size_t)__w >= dst_size) { log_error(\"STR_CPY dst_size(%zu) too short\", (size_t)dst_size); } } //replace strncpy")
+        call setline(64, "#define CPY_MEM_STR(dst, dst_size, src, src_size) ({ int __w = snprintf(dst, dst_size, \"%.*s\", (int)src_size, src); if ((size_t)__w != src_size) { log_error(\"CPY_MEM_STR dst_size(%zu) != %zu\", (size_t)dst_size, (size_t)src_size); } __w; })")
+        call setline(65, "#define STR_CPY(dst, dst_size, src) ({ int __w = snprintf(dst, dst_size, \"%s\", src); if (__w <= 0 || (size_t)__w >= dst_size) { log_error(\"STR_CPY dst_size(%zu) too short\", (size_t)dst_size); } __w; }) //replace strncpy")
         call setline(66, "*/")
         call setline(67, "")
         call setline(68, "/* ====== global.h ======")
@@ -700,7 +700,7 @@ func SetTitle()
         call setline(89, "};")
         call setline(90, "")
         call setline(91, "// { \"demo\",    required_argument, NULL, 'd' }, //opt_short=\"d:\"")
-        call setline(92, "// snprintf(g_env.demo, ARRAY_LEN(g_env.demo), \"%s\", optarg);")
+        call setline(92, "// CPY_MEM_STR(g_env.demo, ARRAY_LEN(g_env.demo), optarg);")
         call setline(93, "// g_env.demo = strtol(optarg, NULL, 10); break;")
         call setline(94, "static inline void usage(const char *prog) {")
         call setline(95, "    fprintf(stderr,")
