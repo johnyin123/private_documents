@@ -51,10 +51,10 @@ APT="apt -y ${PROXY:+--option Acquire::http::Proxy=\"${PROXY}\" }--no-install-re
 \${APT} install wget jq openssh-client socat qemu-utils qemu-block-extra openssl 
 \${APT} install libwebsockets19t64
 \${APT} install libjansson4 libjwt2 libldap2 # for nginx
-\${APT} install libpython3.13 # for console
+# \${APT} install libpython3.13 # for console python3-jwt python3-ldap3
 \${APT} install python3 supervisor # websockify
 \${APT} install gunicorn python3-flask python3-libvirt
-\${APT} install python3-pycdlib python3-ldap3 python3-jwt python3-etcd3gw python3-requests
+\${APT} install python3-pycdlib python3-etcd3gw python3-requests
 # apt -y install libvirt-dev && python3 -m venv venv-full
 # pip install libvirt-python==11.3.0 gunicorn Flask pycdlib websockify \
 #   ldap3 pyjwt[crypto] requests etcd3gw
