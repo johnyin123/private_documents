@@ -443,7 +443,14 @@ chown=${username}:${username}
 supervisor.rpcinterface_factory = supervisor.rpcinterface:make_main_rpcinterface
 [supervisorctl]
 serverurl=unix:///var/run/supervisor.sock ; must match the [unix_http_server] file path
+
 # command=websockify --token-plugin TokenFile --token-source ${TOKEN_DIR} --unix-listen=/tmp/websockify.sock
+# # start process by condition
+[program:my_worker]
+command=/bin/bash -c 'if [ -z "\${ENV_URL:-}" ]; then exec /app/my_worker; else exit 0; fi'
+autostart=true
+autorestart=unexpected
+exitcodes=0
 EOF
 #command=gunicorn --chdir /app --bind unix:/tmp/api_auth.sock --umask 077 --max-requests 50000 --preload --workers=1 --threads=2 --access-logformat 'JWT %%(r)s %%(s)s %%(M)sms len=%%(B)s' --access-logfile='-' 'api_auth:create_app()'
     mkdir -p ${target} && cat <<EODOC |  grep -v '^\s*#.*$' > ${target}/supervisord.conf
@@ -467,8 +474,8 @@ stderr_logfile=/dev/stderr
 stdout_logfile_maxbytes=0
 stderr_logfile_maxbytes=0
 
-[program:websockify]
-command=/app/websockify -t ${TOKEN_DIR} -u /tmp/websockify.sock
+[program:wstunl]
+command=/app/wstunl -t ${TOKEN_DIR} -u /tmp/websockify.sock
 autostart=true
 autorestart=true
 startretries=10
@@ -576,8 +583,8 @@ EODOC
            ${target}/nginx/nginx.conf
     mkdir -p ${type}-${arch}/docker/app && {
         rm -fvr ${type}-${arch}/docker/app/novnc ${type}-${arch}/docker/app/spice ${type}-${arch}/docker/app/term ${type}-${arch}/docker/app/ui
-        tar -C ${type}-${arch}/docker/app --exclude=include -xf ${SOURCE_DIR}/novnc.tgz
-        tar -C ${type}-${arch}/docker/app -xf ${SOURCE_DIR}/spice.tgz --transform 's/^spice.*master/spice/'
+        tar -C ${type}-${arch}/docker/app --exclude=include --no-same-owner -xf ${SOURCE_DIR}/novnc.tgz
+        tar -C ${type}-${arch}/docker/app --no-same-owner -xf ${SOURCE_DIR}/spice.tgz --transform 's/^spice.*master/spice/'
         tar --exclude=test -C ${SOURCE_DIR} -c ui term | tar -C ${type}-${arch}/docker/app --no-same-owner -x
         ######### gen init env tgz file
         INIT_TPL=(meta/meta-data.tpl meta/user-data.tpl devices/disk.file.tpl devices/disk.file.action devices/net.br-ext.tpl devices/cdrom.null.tpl domains/domain.tpl vars.json)
@@ -648,4 +655,3 @@ docker create --name simplekvm --restart always \
 
  # -v ${TARGET_DIR}:/home/simplekvm
 EOF
-

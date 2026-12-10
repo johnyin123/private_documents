@@ -1,6 +1,7 @@
 INCFILE     ?= make.inc
 -include $(INCFILE)
 # make.inc -->
+# # can set SRC / SRCPP
 # # apt -y install gcc-mingw-w64-x86-64 gcc-mingw-w64-i686 ntldd
 # # apt -y install g++-mingw-w64-x86-64 g++-mingw-w64-i686
 # # make INCFILE=make.win ,LDFLAGS+=-Wl,--out-implib,mydll.dll.a
@@ -66,10 +67,10 @@ endif
 # CFLAGS += -D$(shell echo "MYLIBS=noexist")
 # endif
 
-SRC=$(wildcard *.c)
-OBJ=$(SRC:.c=.o)
-SRCPP=$(wildcard *.cpp)
-OBJ += $(foreach file, $(SRCPP), $(file:%.cpp=%.o))
+SRC   ?= $(wildcard *.c)
+OBJ    = $(SRC:.c=.o)
+SRCPP ?= $(wildcard *.cpp)
+OBJ   += $(foreach file, $(SRCPP), $(file:%.cpp=%.o))
 
 %.o: %.c
 	$(call msg,GCC,$@)

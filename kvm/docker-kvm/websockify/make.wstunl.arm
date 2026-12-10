@@ -1,8 +1,9 @@
 CROSS_COMPILE=aarch64-linux-gnu-
 EXE     ?=wstunl.aarch64
+SRC      =websockify.c
 CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-loops
 LIBFLAGS+=-lwebsockets -lcap
 LIBFLAGS+=-Wl,-rpath,./
 LDFLAGS +=-static-libgcc -static-libstdc++
-INC_PATH+=-I./aarch64/include
-LIB_PATH+=-L./aarch64/lib
+INC_PATH+=-I./libwebsockets.aarch64/include
+LIB_PATH+=-L./libwebsockets.aarch64/lib

@@ -1,10 +1,12 @@
+CROSS_COMPILE=x86_64-linux-gnu-
 EXE     ?=wstunl.x86_64
-CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -march=native -funroll-loops
+SRC      =websockify.c
+CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-loops
 LIBFLAGS+=-lwebsockets -lcap
 LIBFLAGS+=-Wl,-rpath,./
 LDFLAGS +=-static-libgcc -static-libstdc++
-INC_PATH+=-I./x86_64/include
-LIB_PATH+=-L./x86_64/lib
+INC_PATH+=-I./libwebsockets.x86_64/include
+LIB_PATH+=-L./libwebsockets.x86_64/lib
 # cd libwebsockets && mkdir build && cd build && \
 #     cmake  -DCMAKE_TOOLCHAIN_FILE=../contrib/cross-aarch64.cmake \
 #         -DLWS_WITH_STATIC=on \
