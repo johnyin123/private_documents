@@ -8,7 +8,7 @@ if [[ ${DEBUG-} =~ ^1|yes|true$ ]]; then
     export PS4='[\D{%FT%TZ}] ${BASH_SOURCE}:${LINENO}: ${FUNCNAME[0]:+${FUNCNAME[0]}(): }'
     set -o xtrace
 fi
-VERSION+=("c78e844a[2026-12-09T10:10:02+08:00]:mk_nginx.sh")
+VERSION+=("e1bb5fce[2026-12-09T15:17:54+08:00]:mk_nginx.sh")
 
 # dpkg --add-architecture arm64 && apt update && apt install libc6:arm64 libcrypt-dev:arm64
 
@@ -632,6 +632,7 @@ map $http_x_request_id $requestid {
     ""      $request_id;
 }
 proxy_set_header X-Request-ID $requestid;
+proxy_hide_header X-Request-ID;
 add_header X-Request-ID $requestid always;
 
 log_format json escape=json '{"node":"$hostname","scheme":"$scheme","http_host":"$http_host","server_port":$server_port,"upstream_addr":"$upstream_addr",'
