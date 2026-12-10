@@ -37,11 +37,12 @@ cat <<'EOF'
 # # dump all
 ETCD_PREFIX=/simple-kvm/work
 OUTPUT='./'
-for key in $(etcdctl get --prefix "${ETCD_PREFIX}" --keys-only); do
-    dir=$(dirname "${OUTPUT}/$key")
+SRV=${1:?$(echo "input srv <ip:port>"; exit 1;)}
+for key in $(etcdctl --endpoints=${SRV} get --prefix "${ETCD_PREFIX}" --keys-only); do
+    dir=$(dirname "${OUTPUT}$key")
     echo "$key -> $dir"
     mkdir -p "${dir}"
-    etcdctl get -w json "${key}" | jq -r '.kvs[0].value' | base64 -d > "${OUTPUT}/${key}"
+    etcdctl --endpoints=${SRV} get -w json "${key}" | jq -r '.kvs[0].value' | base64 -d > "${OUTPUT}/${key}"
 done
 # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 # ETCDCTL_CACERT= ETCDCTL_CERT= ETCDCTL_KEY= ETCD_PREFIX=/simple-kvm/work ./gen_test.sh /home/johnyin/disk/mygit/github_private/kvm/docker-kvm
