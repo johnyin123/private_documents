@@ -385,6 +385,8 @@ class EtcdConfig:
         logger.warning(f'ETCD WATCH PREFIX PROCESS tid={cls.update_proc.native_id}')
 
 conf_save = EtcdConfig.etcd_save if config.ETCD_PREFIX else file_save
+meta_add = EtcdConfig.etcd_save if config.ETCD_PREFIX else file_save
+meta_del = EtcdConfig.etcd_del  if config.ETCD_PREFIX else file_remove
 
 def conf_backup_tgz()->io.BytesIO:
     file_obj = io.BytesIO()

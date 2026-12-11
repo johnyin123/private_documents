@@ -237,7 +237,7 @@ class MyApp(object):
         # restore on overwrite files exists in backup.tgz, others keep
         try:
             total, apply, skip = utils.conf_restore_tgz(io.BytesIO(flask.request.files['file'].read()))
-            if not config.ETCD_PREFIX: # no etc need manual reload
+            if not config.ETCD_PREFIX: # no etcd need manual reload
                 db_reload_all()
             user = utils.login_name(flask.request.headers.get('Authorization', flask.request.cookies.get('token', '')))
             logger.warning(f'{user} restore config.............')
