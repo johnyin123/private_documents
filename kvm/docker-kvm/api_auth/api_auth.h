@@ -86,33 +86,7 @@ bool ldap_login(const char *srv_url, const char *base_dn, const char *uid_attr, 
 bool parse_login_json(const char *json, char *user, size_t user_sz, char *pass, size_t pass_sz);
 bool sign_jwt_rs256(const char *name, unsigned int expire_sec, const unsigned char *pri_key, int pri_len, char *token, size_t len);
 bool verify_jwt_rs256(const char *token, const unsigned char *pub_key, int pub_len, char *user, size_t len);
-
-#define HTTP200     "200 OK"
-#define HTTP400     "400 Bad Request"
-#define HTTP401     "401 Unauthorized"
-#define HTTP403     "403 Forbidden"
-#define HTTP404     "404 Not Found"
-#define HTTP500     "500 Internal Server Error"
-#define MSG_HTTP400 "{\"error\":\"Bad Request\"}"
-#define MSG_HTTP401 "{\"error\":\"Unauthorized\"}"
-#define MSG_HTTP403 "{\"error\":\"Forbidden\"}"
-#define MSG_HTTP404 "{\"error\":\"not_found\"}"
-#define MSG_HTTP500 "{\"error\":\"Internal Server Error\"}"
 #define MSG_AUTH_OK "{\"result\":\"OK\",\"desc\":\"login ok\",\"token\":\"%s\",\"expires\":%d}"
-#define SEND_RESPONSE(req, status, fmt, ...) ({ \
-    int _ret = -1; \
-    int _len = snprintf(NULL, 0, fmt, ##__VA_ARGS__); \
-    if (_len >= 0) { \
-        FCGX_FPrintF((req)->out, \
-            "Status: %s\r\n" \
-            "Content-Type: application/json; charset=utf-8\r\n" \
-            "Content-Length: %d\r\n\r\n", \
-            status, _len); \
-        _ret = FCGX_FPrintF((req)->out, fmt, ##__VA_ARGS__); \
-    } \
-    _ret; \
-})
-
 #ifdef __cplusplus
 }
 #endif

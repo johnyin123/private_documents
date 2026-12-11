@@ -1,15 +1,9 @@
 #define G_ENV_DEF
 #include "api_auth.h"
 #include "utils.h"
+#include "fcgiutils.h"
 #include <fcgiapp.h>
 #include <string.h>
-#include <sys/socket.h>
-bool is_unix_socket(int sockfd) {
-    struct sockaddr_storage addr;
-    socklen_t len = sizeof(addr);
-    if (getsockname(sockfd, (struct sockaddr *)&addr, &len) == -1) { return false; }
-    return (addr.ss_family == AF_UNIX);
-}
 /* --- Helper: Read PEM file into a memory buffer --- */
 static int read_file(const char *path, unsigned char *buf, size_t sz) {
     if(!buf || sz<=1) return -1;
@@ -42,11 +36,6 @@ static int fcgx_read_post_json(FCGX_Request *req, char *dst, size_t dst_size) {
     }
     dst[total_read] = '\0';
     return total_read;
-}
-static const char *get_env(const char *env, const char *default_val) {
-    const char *val = getenv(env);
-    if (!val || val[0] == '\0') { return default_val; }
-    return val;
 }
 static int api_login(FCGX_Request *req, const char *srv_url, const char *base_dn, const char *uid_attr) {
     char buf[MAX_POST_JSON], user[128], pass[128];

@@ -39,7 +39,12 @@ static inline bool is_unix_socket(int sockfd) {
     if (getsockname(sockfd, (struct sockaddr *)&addr, &len) == -1) { return false; }
     return (addr.ss_family == AF_UNIX);
 }
-
+#include <stdlib.h>
+static inline const char *get_env(const char *env, const char *default_val) {
+    const char *val = getenv(env);
+    if (!val || val[0] == '\0') { return default_val; }
+    return val;
+}
 #ifdef __cplusplus
 }
 #endif
