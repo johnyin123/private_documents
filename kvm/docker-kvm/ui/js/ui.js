@@ -223,7 +223,11 @@ function getjson(method, url, callback, data = null, stream = null, timeout = 12
   toggleOverlay(true);
   fetch(url, opts).then(response => {
     if (!response.ok) {
-      return response.text().then(text => { throw new Error(text); });
+      return response.text().then(text => {
+        const error = new Error(text || response.statusText);
+        error.status = response.status;
+        throw error;
+      });
     }
     if(stream && typeof(stream) == "function") {
       const reader = response.clone().body.getReader();
@@ -246,7 +250,7 @@ function getjson(method, url, callback, data = null, stream = null, timeout = 12
       var result = JSON.parse(error.message);
       disperr(result.code, result.name, result.desc);
     } catch (e) {
-      disperr(999, `${method} ${url}`, `${error.message}`);
+      disperr(error.status, `${method} ${url}`, `${error.message}`);
     }
   }).finally(() => {
     toggleOverlay(false);
