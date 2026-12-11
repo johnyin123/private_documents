@@ -1,77 +1,59 @@
 #include "fcgi_utils.h"
 #include <stdio.h>
 #include <stdlib.h>
+#define N_WORKERS  4
+#define MAX_CONNS  128
 #define DEF_ADDR   "localhost:9999"
-
-struct act_t {
-    const enum method_t method;
-    size_t uri_len;
-    const char *s_uri;
-    void  (*on_resp)(FCGX_Request *req);
+struct thread_arg_t {
+    int sock;
 };
-static inline const struct act_t *find_action(const enum method_t method, const char *s_uri) {
-    extern const int g_acts_len;
-    extern const struct act_t g_acts[];
-    for(int i=0;i<g_acts_len;i++) {
-        if((method==g_acts[i].method)&&(strcmp(s_uri, g_acts[i].s_uri)==0)) return &g_acts[i];
-    }
-    return NULL;
-}
-#define ACT(m, u, ...)     { m, sizeof(u)-1, u, __VA_ARGS__ }
-/*----------------------------------------------------------------------------*/
-static void post_small(FCGX_Request *req) {
+static void deal(FCGX_Request *req) {
+    const char *host = req_get_header(req, "FN_HANDLER");
+    const char *method = req_method(req);
+    const char *uri = req_uri(req);
+    unsigned long tid = (unsigned long)pthread_self();
     int rc = 0;
     char buf[BUF_SIZE] = {0}; /* POST DATA */
-    if((rc=req_body(req, buf, sizeof(buf)))>0) {
+    if((rc=req_body(req, buf, ARRAY_LEN(buf)))>0) {
         buf[rc] = '\0';
         fprintf(stderr, "POST SIZE = %d, %s\n", rc, buf);
-        make_response(req, HTTP_200, MIME_TEXT, "echo:%s", buf);
-    } else {
-        make_response(req, HTTP_200, MIME_TEXT, "error, no body");
     }
+    make_response(req, HTTP_200, MIME_TEXT, "[Thread %lu]%s %s FastCGI\" }", tid, host ? host : "(null)", method ? method : "(null)", uri ? uri : "(null)");
+    //dump_request("fcgi", req);
 }
-/*----------------------------------------------------------------------------*/
-const struct act_t g_acts[] = {
-    ACT(METHOD_POST, "/small", .on_resp=post_small),
-};
-const int g_acts_len = ARRAY_LEN(g_acts);
-
-static void dispach(FCGX_Request *req) {
-    const char *m = req_method(req);
-    enum method_t method = http_method(m, strlen(m));
-    const char *uri = req_uri(req);
-    const struct act_t *act = find_action(method, uri);
-    log_debug("uri=%s, method=%s, act=%p", uri, m, (void *)act);
-    if(!act) {
-        make_response(req, HTTP_403, MIME_TEXT, "no action");
-        return;
+void *worker_thread(void *arg) {
+    struct thread_arg_t *t_args = arg;
+    for (;;) {
+        FCGX_Request req;
+        if ((FCGX_InitRequest(&req, t_args->sock, 0)!=0) || (FCGX_Accept_r(&req)!=0)) {
+            FCGX_Finish_r(&req);
+            continue;
+        }
+        deal(&req);
+        FCGX_Finish_r(&req);
     }
-    act->on_resp(req);
+    log_info("worker exit");
+    return NULL;
 }
-
 int main(int argc, char *argv[]) {
-    fprintf(stderr, "LISTEN=/tmp/fastcgi.socket ./mycgi\n");
+    fprintf(stderr, "LISTEN=/tmp/fastcgi.socket ./mycgi");
     const char* addr = getenv("LISTEN");
     const char* env_val = getenv("TRACE");
-    if (env_val) g_env.trace_level = atoi(env_val);
-    int sock = -1;
-    if ((FCGX_Init()!=0) || ((sock = FCGX_OpenSocket(addr ? addr : DEF_ADDR, 128))<0)) {
+    if(env_val) g_env.trace_level = atoi(env_val);
+    struct thread_arg_t thread_arg = { .sock = -1, };
+    if ((FCGX_Init()!=0) || ((thread_arg.sock = FCGX_OpenSocket(addr ? addr : DEF_ADDR, 128)) < 0)) {
         perror("FCGX INIT");
         return 1;
     }
-    FCGX_Request request;
-    if (FCGX_InitRequest(&request, sock, 0)!=0) {
-        fprintf(stderr, "FCGX_InitRequest failed\n");
-        return 1;
+    /* N worker */
+    pthread_t workers[N_WORKERS];
+    for (int i=0; i<N_WORKERS; i++) {
+        pthread_create(&workers[i], NULL, worker_thread, &thread_arg);
     }
-    for(;;) {
-        int rc = FCGX_Accept_r(&request);
-        if (rc!=0) {
-            fprintf(stderr, "Accept failed: %d\n", rc);
-            break;
-        }
-        dispach(&request);
-        FCGX_Finish_r(&request);
+    fprintf(stderr, "Running. Press Ctrl+C to stop.\n");
+    getchar();
+    for (int i=0; i<N_WORKERS; i++) {
+        pthread_join(workers[i], NULL);
     }
     return 0;
 }
