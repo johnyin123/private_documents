@@ -4,6 +4,7 @@
 #include "fcgiutils.h"
 #include <fcgiapp.h>
 #include <string.h>
+#define N_WORKERS  4
 /* --- Helper: Read PEM file into a memory buffer --- */
 static int read_file(const char *path, unsigned char *buf, size_t sz) {
     if(!buf || sz<=1) return -1;
@@ -110,18 +111,48 @@ static int api_refresh(FCGX_Request *req, const char *srv_url, const char *base_
     }
     return SEND_RESPONSE(req, HTTP400, MSG_HTTP400);
 }
+struct thread_arg_t {
+    int sock;
+    const char* ldap_base_dn;
+    const char* ldap_uid_fmt;
+    const char* ldap_srv_url;
+};
+static void *worker_thread(void *arg) {
+    struct thread_arg_t *t_args = arg;
+    for (;;) {
+        FCGX_Request req;
+        if ((FCGX_InitRequest(&req, t_args->sock, 0)!=0) || (FCGX_Accept_r(&req)!=0)) {
+            FCGX_Finish_r(&req);
+            continue;
+        }
+        const char *uri = FCGX_GetParam("DOCUMENT_URI", req.envp);
+        const char *method = FCGX_GetParam("REQUEST_METHOD", req.envp);
+        if (uri && strcmp(uri, "/api/login") == 0 && method && strcmp(method, "POST") == 0) {
+            api_login(&req, t_args->ldap_srv_url, t_args->ldap_base_dn, t_args->ldap_uid_fmt);
+        } else if (uri && strcmp(uri, "/api/refresh") == 0 && method && strcmp(method, "GET") == 0) {
+            api_refresh(&req, t_args->ldap_srv_url, t_args->ldap_base_dn, t_args->ldap_uid_fmt);
+        } else {
+            SEND_RESPONSE(&req, HTTP404, MSG_HTTP404);
+        }
+        FCGX_Finish_r(&req);
+    }
+    log_info("worker exit");
+    return NULL;
+}
+#include <pthread.h>
 int main(int argc, char *argv[]) {
     const char* e_val = getenv("TRACE");
     if (e_val) g_env.trace_level = atoi(e_val);
     for(int i=0;i<parse_command_line(argc, argv);i++) {
         fprintf(stderr, "argument %d [%s]", i, argv[optind+i]);
     }
+    struct thread_arg_t t_args = { .sock = -1, };
+    t_args.ldap_base_dn = get_env("LDAP_BASE_DN", LDAP_BASE_DN);
+    t_args.ldap_uid_fmt = get_env("LDAP_UID_FMT", LDAP_UID_FMT);
+    t_args.ldap_srv_url = get_env("LDAP_SRV_URL", NULL);
     const char* pri_file = get_env("JWT_PRIKEY", PRI_FILE);
     const char* pub_file = get_env("JWT_PUBKEY", PUB_FILE);
-    const char* ldap_base_dn = get_env("LDAP_BASE_DN", LDAP_BASE_DN);
-    const char* ldap_uid_fmt = get_env("LDAP_UID_FMT", LDAP_UID_FMT);
-    const char* ldap_srv_url = get_env("LDAP_SRV_URL", NULL);
-    log_info("listen [%s], LDAP[%s], BASE_DN[%s], UID=[%s], PRI[%s], PUB[%s]", g_env.socket_path, ldap_srv_url, ldap_base_dn, ldap_uid_fmt, pri_file, pub_file);
+    log_info("listen [%s], LDAP[%s], BASE_DN[%s], UID=[%s], PRI[%s], PUB[%s]", g_env.socket_path, t_args.ldap_srv_url, t_args.ldap_base_dn, t_args.ldap_uid_fmt, pri_file, pub_file);
     if ((g_env.pri_len = read_file(pri_file, g_env.pri_key, sizeof(g_env.pri_key))) <= 0) {
         log_error("pri key [%s] read failed", pri_file);
         return 1;
@@ -130,30 +161,19 @@ int main(int argc, char *argv[]) {
         log_error("pub key [%s] read failed", pub_file);
         return 2;
     }
-    int sock = -1;
-    if (FCGX_Init()!=0 || (sock = FCGX_OpenSocket(g_env.socket_path, 128))<0) {
+    if (FCGX_Init()!=0 || (t_args.sock = FCGX_OpenSocket(g_env.socket_path, 128))<0) {
         log_error("FCGX_Init failed");
         return 3;
     }
-    if (is_unix_socket(sock)) { chmod(g_env.socket_path, SOCK_MODE); }
-    FCGX_Request req;
-    if (FCGX_InitRequest(&req, sock, 0) != 0) {
-        log_error("FCGX_InitRequest failed");
-        return 4;
+    if (is_unix_socket(t_args.sock)) { chmod(g_env.socket_path, SOCK_MODE); }
+    pthread_t workers[N_WORKERS];
+    for (int i=0; i<N_WORKERS; i++) {
+        pthread_create(&workers[i], NULL, worker_thread, &t_args);
     }
-    while (FCGX_Accept_r(&req) == 0) {
-        const char *uri = FCGX_GetParam("DOCUMENT_URI", req.envp);
-        const char *method = FCGX_GetParam("REQUEST_METHOD", req.envp);
-        if (uri && strcmp(uri, "/api/login") == 0 && method && strcmp(method, "POST") == 0) {
-            api_login(&req, ldap_srv_url, ldap_base_dn, ldap_uid_fmt);
-        } else if (uri && strcmp(uri, "/api/refresh") == 0 && method && strcmp(method, "GET") == 0) {
-            api_refresh(&req, ldap_srv_url, ldap_base_dn, ldap_uid_fmt);
-        } else {
-            SEND_RESPONSE(&req, HTTP404, MSG_HTTP404);
-        }
-        FCGX_FFlush(req.out);
-        FCGX_Finish_r(&req);
+    for (int i=0; i<N_WORKERS; i++) {
+        pthread_join(workers[i], NULL);
     }
+    close(t_args.sock);
     return 0;
 }
 /*
