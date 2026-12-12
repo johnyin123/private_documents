@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -o nounset -o pipefail -o errexit
 readonly DIRNAME="$(readlink -f "$(dirname "$0")")"
-VERSION+=("65b60f38[2026-07-30T10:29:37+08:00]:build_deps.sh")
+VERSION+=("c5a1ca01[2026-07-30T13:43:40+08:00]:build_deps.sh")
 log() { echo "$(tput setaf 141)$*$(tput sgr0)" >&2; }
 
 MYCROSS=${MYCROSS:-}  # x86_64-w64-mingw32 / i686-w64-mingw32 / aarch64-linux-gnu
@@ -212,6 +212,7 @@ OPENLDAP_LIBS=""
     esac
 }
 
+#https://www.openldap.org/software/download/
 SRC_DIR=openldap
 log "Building ${CC:-} ${SRC_DIR} ....................................."
 # mingw openldap need gnu regex lib: https://github.com/TimothyGu/libgnurx
