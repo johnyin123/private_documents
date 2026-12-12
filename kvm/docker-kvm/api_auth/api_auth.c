@@ -46,21 +46,21 @@ static int api_login(FCGX_Request *req, const char *srv_url, const char *base_dn
             log_debug("user [%s], pass [%s]", user, pass);
             if (srv_url) {
                 if (!ldap_login(srv_url, base_dn, uid_attr, user, pass)) {
-                    return SEND_RESPONSE(req, HTTP401, MSG_HTTP401);
+                    return SEND_RESPONSE(req,  HTTP_401, MIME_JSON, MSG_HTTP401);
                 }
             } else {
                 if (strcmp(user, DEMO_USER) != 0 || strcmp(pass, DEMO_PASS) != 0) {
-                    return SEND_RESPONSE(req, HTTP401, MSG_HTTP401);
+                    return SEND_RESPONSE(req,  HTTP_401, MIME_JSON, MSG_HTTP401);
                 }
                 log_error("NO LDAP SET, use demo user[%s:%s]", DEMO_USER, DEMO_PASS);
             }
             log_debug("user [%s], pass [%s] login ok", user, pass);
             if (sign_jwt_rs256(user, g_env.expire_sec, g_env.pri_key, g_env.pri_len, buf, sizeof(buf))) {
-                return SEND_RESPONSE(req, HTTP200, MSG_AUTH_OK, buf, g_env.expire_sec);
+                return SEND_RESPONSE(req,  HTTP_200, MIME_JSON, MSG_AUTH_OK, buf, g_env.expire_sec);
             }
         }
     }
-    return SEND_RESPONSE(req, HTTP400, MSG_HTTP400);
+    return SEND_RESPONSE(req,  HTTP_400, MIME_JSON, MSG_HTTP400);
 }
 #include <ctype.h>
 static bool get_cookie_value(FCGX_Request* req, const char* key, char* val, size_t val_len) {
@@ -98,18 +98,18 @@ static int api_refresh(FCGX_Request *req, const char *srv_url, const char *base_
     if (!auth_hdr || strncmp(auth_hdr, "Bearer ", 7) != 0) {
         if (!get_cookie_value(req, "token", buf, sizeof(buf))) {
             log_error("refresh no found auth header");
-            return SEND_RESPONSE(req, HTTP401, MSG_HTTP401);
+            return SEND_RESPONSE(req,  HTTP_401, MIME_JSON, MSG_HTTP401);
         }
     } else {
         STR_CPY(buf, sizeof(buf), auth_hdr + 7);
     }
     if (!verify_jwt_rs256(buf, g_env.pub_key, g_env.pub_len, user, sizeof(user))) {
-        return SEND_RESPONSE(req, HTTP401, MSG_HTTP401);
+        return SEND_RESPONSE(req,  HTTP_401, MIME_JSON, MSG_HTTP401);
     }
     if (sign_jwt_rs256(user, g_env.expire_sec, g_env.pri_key, g_env.pri_len, buf, sizeof(buf))) {
-        return SEND_RESPONSE(req, HTTP200, MSG_AUTH_OK, buf, g_env.expire_sec);
+        return SEND_RESPONSE(req,  HTTP_200, MIME_JSON, MSG_AUTH_OK, buf, g_env.expire_sec);
     }
-    return SEND_RESPONSE(req, HTTP400, MSG_HTTP400);
+    return SEND_RESPONSE(req,  HTTP_400, MIME_JSON, MSG_HTTP400);
 }
 struct thread_arg_t {
     int sock;
@@ -132,7 +132,7 @@ static void *worker_thread(void *arg) {
         } else if (uri && strcmp(uri, "/api/refresh") == 0 && method && strcmp(method, "GET") == 0) {
             api_refresh(&req, t_args->ldap_srv_url, t_args->ldap_base_dn, t_args->ldap_uid_fmt);
         } else {
-            SEND_RESPONSE(&req, HTTP404, MSG_HTTP404);
+            SEND_RESPONSE(&req,  HTTP_404, MIME_JSON, MSG_HTTP404);
         }
         FCGX_Finish_r(&req);
     }

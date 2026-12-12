@@ -87,6 +87,11 @@ bool parse_login_json(const char *json, char *user, size_t user_sz, char *pass, 
 bool sign_jwt_rs256(const char *name, unsigned int expire_sec, const unsigned char *pri_key, int pri_len, char *token, size_t len);
 bool verify_jwt_rs256(const char *token, const unsigned char *pub_key, int pub_len, char *user, size_t len);
 #define MSG_AUTH_OK "{\"result\":\"OK\",\"desc\":\"login ok\",\"token\":\"%s\",\"expires\":%d}"
+#define MSG_HTTP400 "{\"error\":\"Bad Request\"}"
+#define MSG_HTTP401 "{\"error\":\"Unauthorized\"}"
+#define MSG_HTTP403 "{\"error\":\"Forbidden\"}"
+#define MSG_HTTP404 "{\"error\":\"not_found\"}"
+#define MSG_HTTP500 "{\"error\":\"Internal Server Error\"}"
 #ifdef __cplusplus
 }
 #endif
