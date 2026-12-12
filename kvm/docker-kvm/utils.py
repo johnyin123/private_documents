@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from typing import Iterable, Optional, Set, List, Tuple, Union, Dict, Generator, Any
-import libvirt, json, io, os, logging, base64, hashlib, datetime, requests
+import libvirt, json, io, os, tempfile, logging, base64, hashlib, datetime, requests
 import multiprocessing, threading, subprocess, signal, time, tarfile, glob
 logger = logging.getLogger(__name__)
 KiB = 1024 ** 1
@@ -241,12 +241,22 @@ def file_load(fname:str)-> bytes:
 def file_size(fname:str)->int:
     return os.path.getsize(fname)
 
-def file_save(filename:str, content:bytes)->None:
+def file_save(filename: str, content: bytes) -> None:
+    target_dir = os.path.dirname(os.path.abspath(filename))
     if os.path.isabs(filename):
-        logger.debug(f'absolute dir {filename}, mkdir')
-        os.makedirs(os.path.dirname(filename), exist_ok=True)
-    with open(filename, "wb") as f:
-        f.write(content)
+        logger.debug(f"absolute dir {filename}, mkdir")
+        os.makedirs(target_dir, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(dir=target_dir, prefix=".tmp_")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(content)
+            f.flush()
+            os.fsync(f.fileno())        # Ensure data hits disk before rename
+        os.replace(tmp_path, filename)  # Atomic rename; triggers IN_MOVED_TO in C
+    except Exception:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+        raise
 
 def file_remove(fn:str)-> None:
     try:
