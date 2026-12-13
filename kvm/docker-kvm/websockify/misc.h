@@ -131,6 +131,23 @@ static inline int open_file_safely(const char *dirname, const char *filename) {
     close(dfd);
     return ffd;
 }
+static inline bool read_all_fd(int fd, char *buf, size_t len, size_t *total) {
+    if (!buf) { return false; }
+    if (total) { *total = 0; }
+    size_t bytes_read = 0;
+    while (bytes_read < len - 1) {
+        ssize_t n = read(fd, buf + bytes_read, (len - 1) - bytes_read);
+        if (n > 0) { bytes_read += (size_t)n; }
+        else if (n == 0) { break; }
+        else {
+            if (errno == EINTR) { continue; }
+            return false;
+        }
+    }
+    buf[bytes_read] = '\0';
+    if (total) { *total = bytes_read; }
+    return true;
+}
 #include <stdlib.h>
 #include <stdbool.h>
 #include <string.h>
