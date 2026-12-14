@@ -33,8 +33,22 @@ struct host_t {
     X(STR, ipaddr , "ipaddr")  \
     X(STR, sshuser, "sshuser") \
     X(INT, sshport, "sshport")
-
 bool db_get_host(const char *name, struct host_t *host);
+
+struct device_t {
+    char kvmhost[128];
+    char name[128];
+    char tpl[128];
+    char desc[128];
+    char devtype[12]; /* need calc form tpl */
+};
+#define DEVICE_JSON_TYPE_MAP(X) \
+    X(STR, kvmhost, "kvmhost")  \
+    X(STR, name   , "name")     \
+    X(STR, tpl    , "tpl")      \
+    X(STR, desc   , "desc")
+bool db_get_device(const char *name, const char *kvmhost, struct device_t *dev);
+
 #ifdef __cplusplus
 }
 #endif

@@ -140,12 +140,14 @@ static void *worker_thread(void *arg) {
     return NULL;
 }
 #include <pthread.h>
+#include <signal.h>
 int main(int argc, char *argv[]) {
     const char* e_val = getenv("TRACE");
     if (e_val) g_env.trace_level = atoi(e_val);
     for(int i=0;i<parse_command_line(argc, argv);i++) {
         fprintf(stderr, "argument %d [%s]", i, argv[optind+i]);
     }
+    signal(SIGPIPE, SIG_IGN); /* Ignore SIGPIPE client disconnects don't crash */
     struct thread_arg_t t_args = { .sock = -1, };
     t_args.ldap_base_dn = get_env("LDAP_BASE_DN", LDAP_BASE_DN);
     t_args.ldap_uid_fmt = get_env("LDAP_UID_FMT", LDAP_UID_FMT);
