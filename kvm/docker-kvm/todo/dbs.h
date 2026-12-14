@@ -20,7 +20,7 @@ struct host_t {
     char name[128];
     char tpl[64];
     char url[128];
-    char arch[128];
+    char arch[10];
     char ipaddr[32];
     char sshuser[32];
     uint16_t sshport;
@@ -48,6 +48,21 @@ struct device_t {
     X(STR, tpl    , "tpl")      \
     X(STR, desc   , "desc")
 bool db_get_device(const char *name, const char *kvmhost, struct device_t *dev);
+
+struct gold_t {
+    char name[128];
+    char arch[10];
+    char uri[128];
+    uint32_t size;
+    char desc[128];
+};
+#define GOLD_JSON_TYPE_MAP(X) \
+    X(STR, name   , "name")   \
+    X(STR, arch   , "arch")   \
+    X(STR, uri    , "uri")    \
+    X(INT, size   , "size")    \
+    X(STR, desc   , "desc")
+bool db_get_gold(const char *name, const char *arch, struct gold_t *gold);
 
 #ifdef __cplusplus
 }

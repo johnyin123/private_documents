@@ -157,3 +157,35 @@ bool db_get_device(const char *name, const char *kvmhost, struct device_t *dev) 
     pthread_rwlock_unlock(&target->rwlock);
     return retval;
 }
+static bool gold_decode(const char *js, size_t js_len, struct gold_t *ret) {
+    if (!js || !js_len || !ret) { return false; }
+    *ret = (struct host_t){0};
+    jsmntok_t tokens[20];
+    jsmn_parser parser;
+    jsmn_init(&parser);
+    int tok_cnt = jsmn_parse(&parser, js, js_len, tokens, ARRAY_LEN(tokens));
+    if (tok_cnt < 1 || tokens[0].type != JSMN_OBJECT) { return false; }
+    for (int i = 1; i + 1 < tok_cnt; i = skip_token(tokens, tok_cnt, i + 1)) {
+        if (tokens[i].type != JSMN_STRING) { return false; }
+        bool ok = true;
+        if (0) {}
+        #define X(kind, name, key) \
+            else if (tok_eq(js, &tokens[i], key)) ok = CALL_##kind(js, &tokens[i + 1], ret->name);
+        HOST_JSON_TYPE_MAP(X)
+        #undef X
+        if (!ok) { return false; }
+    }
+    return true;
+}
+bool db_get_gold(const char *name, const char *arch, struct gold_t *gold) {
+    struct watch_tgt_t * target = get_json_by_name("golds.json");
+    if (!target) { return false; }
+    bool retval = false;
+    json_slice_t record;
+    pthread_rwlock_rdlock(&target->rwlock);
+    if (query_record(target->buf, target->size, "name", name, "arch", arch, &record) == 0) {
+        retval = gold_decode(record.ptr, record.len, gold);
+    }
+    pthread_rwlock_unlock(&target->rwlock);
+    return retval;
+}
