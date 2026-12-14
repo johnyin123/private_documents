@@ -265,8 +265,10 @@ class VMManager:
                 uri = get_gold().get_one(name=gold_name, arch=host.get("arch")).get("uri")
                 req_json['gold'] = f'http://{config.LOCAL_NGX}{uri}'
                 # golds qcow2 cached in local http
-            bus_type = tpl.bus_type(**req_json)
+            default_bus = {'disk':'virtio', 'cdrom':'sata'}
+            bus_type = req_json.get('vm_disk_bus', default_bus.get(tpl.devtype, None))
             if bus_type is not None:
+                req_json['vm_disk_bus'] = bus_type
                 with libvirt_connect(host.get('url')) as conn:
                     req_json['vm_last_disk'] = LibvirtDomain(conn.lookupByUUIDString(uuid)).next_disk[bus_type]
             if tpl.action:

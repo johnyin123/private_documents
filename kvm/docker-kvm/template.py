@@ -48,10 +48,3 @@ class DeviceTemplate(KVMTemplate):
     @functools.cache
     def get_devtype(cls, tpl_name:str)->str:
         return tpl_name.split('.')[0]
-
-    @functools.cache
-    def bus_type(self, **kwargs) -> Optional[str]:
-        if self.devtype in ['disk', 'cdrom']:
-            p = xml.dom.minidom.parseString(self.render(**kwargs))
-            return p.getElementsByTagName('target')[0].getAttribute('bus')
-        return None
