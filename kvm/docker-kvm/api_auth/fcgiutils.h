@@ -8,8 +8,10 @@ extern "C" {
 #  include "config.h"
 #endif
 #include <stddef.h>
+#include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
+#include <fcgiapp.h>
 static inline const void *code2ptr(const uint16_t code, const void *tbl[], const size_t tbl_len, const void *nodef) {
     if(code < tbl_len) { return tbl[code] ? tbl[code] : nodef; }
     return nodef;
@@ -88,6 +90,62 @@ enum http_code_t  { S_HTTP_CODE(_ITEM) };
     } \
     _ret; \
 })
+
+static inline bool starts_with(const char *str, const char *prefix) {
+    return strncmp(str, prefix, strlen(prefix)) == 0;
+}
+static inline bool ends_with(const char *str, const char *suffix) {
+    if (!str || !suffix) return false;
+    size_t lenstr = strlen(str);
+    size_t lensuffix = strlen(suffix);
+    if (lensuffix > lenstr) return false;
+    // Use GCC __builtin_memcmp for optimization potential
+    return __builtin_memcmp(str + lenstr - lensuffix, suffix, lensuffix) == 0;
+}
+static inline const char* req_get_header(FCGX_Request *r, const char *key) {
+    return FCGX_GetParam(key, r->envp);
+}
+static inline const char* req_method(FCGX_Request *r) {
+    return req_get_header(r, "REQUEST_METHOD");
+}
+static inline const char* req_uri(FCGX_Request *r) {
+    return req_get_header(r, "DOCUMENT_URI");
+}
+static inline const char* req_query(FCGX_Request *r) {
+    return req_get_header(r, "QUERY_STRING");
+}
+static inline const char* req_cookie(FCGX_Request *r) {
+    return req_get_header(r, "HTTP_COOKIE");
+}
+static inline int req_content_length(FCGX_Request *r) {
+    const char *len_str = req_get_header(r, "CONTENT_LENGTH");
+    return len_str ? atoi(len_str) : 0;
+}
+static inline int req_body(FCGX_Request *req, char *out, size_t out_len) {
+    int len = req_content_length(req);
+    if(len<=0||len>(int)out_len) return -1;
+    return FCGX_GetStr(out, out_len, req->in);
+}
+static inline bool query_get(const char *qs, const char *key, char *out, size_t out_sz) {
+    if (!qs || !key || !out || out_sz == 0) return false;
+    size_t key_len = strlen(key);
+    const char *p = qs;
+    while (*p) {
+        if (strncmp(p, key, key_len) == 0 && p[key_len] == '=') {
+            const char *val = p + key_len + 1;
+            size_t i = 0;
+            while (val[i] && val[i] != '&' && i < out_sz - 1) {
+                out[i] = val[i];
+                i++;
+            }
+            out[i] = '\0';
+            return true;
+        }
+        while (*p && *p != '&') p++;
+        if (*p == '&') p++;
+    }
+    return false;
+}
 #include <stdbool.h>
 #include <sys/socket.h>
 static inline bool is_unix_socket(int sockfd) {
@@ -96,7 +154,6 @@ static inline bool is_unix_socket(int sockfd) {
     if (getsockname(sockfd, (struct sockaddr *)&addr, &len) == -1) { return false; }
     return (addr.ss_family == AF_UNIX);
 }
-#include <stdlib.h>
 static inline const char *get_env(const char *env, const char *default_val) {
     const char *val = getenv(env);
     if (!val || val[0] == '\0') { return default_val; }
