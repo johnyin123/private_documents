@@ -43,12 +43,14 @@ SSH_PREFIX       : Final[tuple[str]] = ('config','id_rsa','id_rsa.pub')
 PKI_PREFIX       : Final[tuple[str]] = ('cacert.pem','clientkey.pem','clientcert.pem')
 RESERVED_KEYWORD : Final[frozenset[str]] = frozenset({'vm_uuid','vm_arch','vm_create','vm_creater','META_SRV','vm_last_disk'})
 DEFAULT_BUS      : Final[MappingProxyType[str, str]] = MappingProxyType({'disk':'virtio', 'cdrom':'sata'})
+DEFAULT_MACHINE  : Final[MappingProxyType[str, str]] = MappingProxyType({'x86_64':'pc', 'aarch64':'virt'})
+
 # # # # # # # # # # # # # # # # # # # # # # #
 
 # # vm define default values
 def VM_DEFAULT(arch:str, hostname:str):
     arch = arch.lower()
-    default = { 'vm_ram_mb': 1024, 'vm_vcpus': 1, 'vm_arch': arch, 'vm_uuid': str(uuid.uuid4()), 'vm_create': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S') }
+    default = { 'vm_ram_mb': 1024, 'vm_vcpus': 1, 'vm_arch': arch, 'vm_machine': DEFAULT_MACHINE.get(arch, 'virt'),'vm_uuid': str(uuid.uuid4()), 'vm_create': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S') }
     if (arch == 'aarch64'):
         default.update({'vm_uefi':'/usr/share/AAVMF/AAVMF_CODE.fd'})
     return default;

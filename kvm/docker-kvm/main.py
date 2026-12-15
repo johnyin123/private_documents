@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import flask_app, flask, io, os, sys, json, logging, datetime, socket, binascii, time
-import vmmanager, config, template, utils, vm_attach
+import vmmanager, config, template, utils, webutils, vm_attach, vm_create
 from database import get_host, get_device, get_gold, get_iso, get_guest, get_vars, db_reload_all
 logger = logging.getLogger(__name__)
 
@@ -43,6 +43,8 @@ class MyApp(object):
         app.add_url_rule('/tpl/gold/<string:arch>', view_func=self.tpl_gold, methods=['GET'])
         app.add_url_rule('/tpl/device/<string:hostname>', view_func=self.tpl_device, methods=['GET'])
         app.add_url_rule('/vm/attach_device/<string:hostname>/<string:uuid>', view_func= vm_attach.attach_device, methods=['POST'])
+        app.add_url_rule('/vm/create/<string:hostname>', view_func=vm_create.create, methods=['POST'])
+
         app.add_url_rule('/vm/<string:cmd>/<string:hostname>', view_func=self.exec_domain_cmd, methods=['GET', 'POST'])
         app.add_url_rule('/vm/<string:cmd>/<string:hostname>/<string:uuid>', view_func=self.exec_domain_cmd, methods=['GET', 'POST'])
         ## db oper guest ##
@@ -90,7 +92,7 @@ class MyApp(object):
             except:
                 logger.exception('bridge br-ext exist')
             try:
-                with vmmanager.libvirt_connect(host.get('url')) as conn:
+                with webutils.libvirt_connect(host.get('url')) as conn:
                     pool_xml='''<pool type='dir'><name>simplekvm-local</name><target><path>/storage</path></target></pool>'''
                     pool = conn.storagePoolDefineXML(pool_xml, 0)
                     result['/strage store pool exist'] = True
@@ -228,7 +230,7 @@ class MyApp(object):
 
     def conf_backup(self):
         buf, size = utils.conf_backup_tgz()
-        user = utils.login_name(flask.request.headers.get('Authorization', flask.request.cookies.get('token', '')))
+        user = webutils.login_name()
         logger.warning(f'{user} backup config.............')
         response = flask.make_response(flask.send_file(buf, mimetype='application/octet-stream', as_attachment=True, download_name=f'{datetime.datetime.now().strftime("%Y%m%d%H%M%S")}.tgz'))
         response.headers['Content-Length'] = size
@@ -240,7 +242,7 @@ class MyApp(object):
             total, apply, skip = utils.conf_restore_tgz(io.BytesIO(flask.request.files['file'].read()))
             if not config.ETCD_PREFIX: # no etcd need manual reload
                 db_reload_all()
-            user = utils.login_name(flask.request.headers.get('Authorization', flask.request.cookies.get('token', '')))
+            user = webutils.login_name()
             logger.warning(f'{user} restore config.............')
             return utils.return_ok(f'restore config ok', total=total, apply=apply, skip=skip)
         except Exception as e:
@@ -297,7 +299,7 @@ class MyApp(object):
     def exec_domain_cmd(self, cmd:str, hostname:str, uuid:str = None):
         dom_cmds = {
             'GET': ['ctrl_url','xml','ipaddr','start','reset','stop','delete','display','list','blksize','desc','setmem','setcpu','netstat','websockify','snapshot','revert_snapshot','delete_snapshot'],
-            'POST': ['detach_device','cdrom','create','snapshot','metadata'],
+            'POST': ['detach_device','cdrom','snapshot','metadata'],
         }
         try:
             if cmd in dom_cmds[flask.request.method]:

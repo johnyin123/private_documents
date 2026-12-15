@@ -183,26 +183,6 @@ class ProcList:
         threading.Thread(target=run_thread, args=(uuid, cmd, tmout,), daemon=True).start()
         time.sleep(0.3)  # sleep for wait process startup
 
-def getlist_without_key(arr:List, *keys)-> List:
-    return [{k: v for k, v in dic.items() if k not in keys} for dic in arr]
-
-def login_name(authorization:str)-> str:
-    def decode_jwt(token:str)-> Dict:
-        def decode_segment(segment):
-            # Add padding if necessary
-            segment += '=' * (4 - len(segment) % 4)
-            return json.loads(base64.urlsafe_b64decode(segment).decode('utf-8'))
-
-        try:
-            header, payload, signature = token.split('.')
-        except ValueError:
-            return {}
-        return { 'header': decode_segment(header), 'payload': decode_segment(payload), }
-
-    if authorization.startswith('Bearer '):
-        authorization = authorization.split(' ')[1]
-    return decode_jwt(authorization).get('payload', {}).get('username', 'n/a')
-
 def http_file_exists(url:str)->tuple[bool, int]:
     headers = { 'User-Agent': 'simplekvm gold'}
     response = requests.head(url, allow_redirects=True, headers=headers, verify=False, timeout=5)
@@ -282,8 +262,8 @@ def deal_except(who:str, e:Exception) -> str:
 
 def secure_link(kvmhost:str, uuid:str, mykey:str, minutes:int)->str:
     epoch = round(time.time() + minutes*60)
-    secure_link = f'{mykey}{epoch}{kvmhost}{uuid}'.encode('utf-8')
-    shash = base64.urlsafe_b64encode(hashlib.md5(secure_link).digest()).decode('utf-8').rstrip('=')
+    link = f'{mykey}{epoch}{kvmhost}{uuid}'.encode('utf-8')
+    shash = base64.urlsafe_b64encode(hashlib.md5(link).digest()).decode('utf-8').rstrip('=')
     return base64.urlsafe_b64encode(f'{kvmhost}/{uuid}?k={shash}&e={epoch}'.encode('utf-8')).decode('utf-8').rstrip('=')
 
 import etcd3gw, config

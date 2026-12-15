@@ -6,7 +6,7 @@ source venv-full/bin/activate &>/dev/null || true
 log() { echo "$(tput setaf 141)$*$(tput sgr0)" >&2; }
 SRC_DIR=${1:?$(echo "input source dir"; exit 1;)}
 CURR_DIR="$(pwd)"
-WEB_APP=(config database main meta template utils vmmanager vm_attach)
+WEB_APP=(config database main meta template utils vmmanager vm_attach vm_create webutils)
 C_APP_DIR=(api_auth console websockify)
 [ -e "Makefile" ] || { log  "ERROR: 'Makefile' not found in '${CURR_DIR}'"; exit 1; }
 [ -e "flask_app.py" ] || { log  "ERROR: 'flask_app.py' not found in '${CURR_DIR}'"; exit 1; }
