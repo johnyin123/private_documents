@@ -158,7 +158,6 @@ static int ctx_init(struct console_ctx *ctx, const char *uri, const char *uuid) 
         log_error("VM is not running");
         return -1;
     }
-    ;
     if ((ctx->srv_fd = create_unix_server(ctx->socket_path, 0600, 8)) < 0) {
         log_error("Cannot create UNIX socket %s: %s", ctx->socket_path, strerror(errno));
         return -1;
