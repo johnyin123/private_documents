@@ -8,6 +8,10 @@ logging.getLogger().setLevel(level=os.getenv('LOG', 'INFO').upper())
 logger = logging.getLogger(__name__)
 
 from template import get_variables, tpl_list
+from config import RESERVED_KEYWORD
+
+logger.info(f'reserved_keyword:')
+logger.info(f'{RESERVED_KEYWORD}')
 varset = set()
 for file in tpl_list('domains'):
     varset.update(get_variables('domains', file))
