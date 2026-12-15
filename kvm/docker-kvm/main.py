@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import flask_app, flask, io, os, sys, json, logging, datetime, socket, binascii, time
-import vmmanager, config, template, utils
+import vmmanager, config, template, utils, vm_attach
 from database import get_host, get_device, get_gold, get_iso, get_guest, get_vars, db_reload_all
 logger = logging.getLogger(__name__)
 
@@ -42,6 +42,7 @@ class MyApp(object):
         app.add_url_rule('/tpl/device/', view_func=self.tpl_device, methods=['GET'])
         app.add_url_rule('/tpl/gold/<string:arch>', view_func=self.tpl_gold, methods=['GET'])
         app.add_url_rule('/tpl/device/<string:hostname>', view_func=self.tpl_device, methods=['GET'])
+        app.add_url_rule('/vm/attach_device/<string:hostname>/<string:uuid>', view_func= vm_attach.attach_device, methods=['POST'])
         app.add_url_rule('/vm/<string:cmd>/<string:hostname>', view_func=self.exec_domain_cmd, methods=['GET', 'POST'])
         app.add_url_rule('/vm/<string:cmd>/<string:hostname>/<string:uuid>', view_func=self.exec_domain_cmd, methods=['GET', 'POST'])
         ## db oper guest ##
@@ -296,7 +297,7 @@ class MyApp(object):
     def exec_domain_cmd(self, cmd:str, hostname:str, uuid:str = None):
         dom_cmds = {
             'GET': ['ctrl_url','xml','ipaddr','start','reset','stop','delete','display','list','blksize','desc','setmem','setcpu','netstat','websockify','snapshot','revert_snapshot','delete_snapshot'],
-            'POST': ['attach_device','detach_device','cdrom','create','snapshot','metadata'],
+            'POST': ['detach_device','cdrom','create','snapshot','metadata'],
         }
         try:
             if cmd in dom_cmds[flask.request.method]:

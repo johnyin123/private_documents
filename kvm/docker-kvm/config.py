@@ -1,45 +1,50 @@
 # -*- coding: utf-8 -*-
 import os, uuid, datetime
+from types import MappingProxyType
+from typing import Final
 # # env: DATA_DIR, TOKEN_DIR, META_SRV, CTRL_KEY
 # # use etcd as persistent
-ETCD_PREFIX = os.environ.get('ETCD_PREFIX', None)
-ETCD_SRV    = os.environ.get('ETCD_SRV', 'localhost')
-ETCD_PORT   = int(os.environ.get('ETCD_PORT', 2379))
-ETCD_CA     = os.environ.get('ETCD_CA', None)
-ETCD_KEY    = os.environ.get('ETCD_KEY', None)
-ETCD_CERT   = os.environ.get('ETCD_CERT', None)
-DATA_DIR    = os.environ.get('DATA_DIR', '/dev/shm/simplekvm/work' if ETCD_PREFIX else os.path.join(os.path.expanduser("~"), "work"))
+ETCD_PREFIX      : Final[str | None] = os.environ.get('ETCD_PREFIX')
+ETCD_SRV         : Final[str] = os.environ.get('ETCD_SRV', 'localhost')
+ETCD_PORT        : Final[int] = int(os.environ.get('ETCD_PORT', 2379))
+ETCD_CA          : Final[str | None] = os.environ.get('ETCD_CA')
+ETCD_KEY         : Final[str | None] = os.environ.get('ETCD_KEY')
+ETCD_CERT        : Final[str | None] = os.environ.get('ETCD_CERT')
+DATA_DIR         : Final[str] = os.environ.get('DATA_DIR', '/dev/shm/simplekvm/work' if ETCD_PREFIX else os.path.join(os.path.expanduser("~"), "work"))
 # # share with websockify process.(local not need persistent)
-TOKEN_DIR   = os.environ.get('TOKEN_DIR', '/dev/shm/simplekvm/token')
+TOKEN_DIR        : Final[str] = os.environ.get('TOKEN_DIR', '/dev/shm/simplekvm/token')
 
 # # clout-init: net http://META_SRV/(uuid)/(meta-data|user-data) (domain.tpl)
 # # clout-init: iso http://META_SRV/(uuid)/cidata.iso
 # # iso.json  :     http://META_SRV/uri                          (same as clout-init iso)
 # # META_SRV: Only for *KVMHOST* use. meta-data/user-data/cidata.iso and iso.json
-META_SRV    = os.environ.get('META_SRV', None)
+META_SRV         : Final[str | None] = os.environ.get('META_SRV')
 # # user control panel access mykey
-CTRL_KEY    = os.environ.get('CTRL_KEY', 'P@ssw@rd4Display')
+CTRL_KEY         : Final[str] = os.environ.get('CTRL_KEY', 'P@ssw@rd4Display')
 ##################################################################
 # # const define
-LOCAL_NGX   = f'127.0.0.1'
-TMOUT_MINS  = str('15') # secure_link/socat process timeout close minutes, default value
-URI_VNC     = f'/novnc/vnc_lite.html'
-URI_SPICE   = f'/spice/spice_auto.html'
-URI_CONSOLE = f'/term/xterm.html'
-CTRL_URL    = f'/guest.html'
-DIR_CIDATA  = os.path.join(DATA_DIR, 'cidata')  # RWS  # share iso-meta/nocloud-meta data dir
-DIR_DEVICE  = os.path.join(DATA_DIR, 'devices') # ROL  # local device template dir
-DIR_DOMAIN  = os.path.join(DATA_DIR, 'domains') # ROL  # local domain template dir
-DIR_META    = os.path.join(DATA_DIR, 'meta')    # ROL  # local cloud-init template dir
-FILE_HOSTS  = os.path.join(DATA_DIR, 'hosts.json')
-FILE_DEVS   = os.path.join(DATA_DIR, 'devices.json')
-FILE_GOLDS  = os.path.join(DATA_DIR, 'golds.json')
-FILE_ISO    = os.path.join(DATA_DIR, 'iso.json')
-FILE_VARS   = os.path.join(DATA_DIR, 'vars.json')
-BAK_PREFIX  = tuple([ 'cidata/','devices/','domains/','meta/','devices.json','golds.json','hosts.json','iso.json','vars.json' ])
-SSH_PREFIX  = tuple([ 'config', 'id_rsa', 'id_rsa.pub' ])
-PKI_PREFIX  = tuple([ 'cacert.pem', 'clientkey.pem', 'clientcert.pem' ])
+DIR_CIDATA       : Final[str] = os.path.join(DATA_DIR, 'cidata')  # RWS  # share iso-meta/nocloud-meta data dir
+DIR_DEVICE       : Final[str] = os.path.join(DATA_DIR, 'devices') # ROL  # local device template dir
+DIR_DOMAIN       : Final[str] = os.path.join(DATA_DIR, 'domains') # ROL  # local domain template dir
+DIR_META         : Final[str] = os.path.join(DATA_DIR, 'meta')    # ROL  # local cloud-init template dir
+FILE_HOSTS       : Final[str] = os.path.join(DATA_DIR, 'hosts.json')
+FILE_DEVS        : Final[str] = os.path.join(DATA_DIR, 'devices.json')
+FILE_GOLDS       : Final[str] = os.path.join(DATA_DIR, 'golds.json')
+FILE_ISO         : Final[str] = os.path.join(DATA_DIR, 'iso.json')
+FILE_VARS        : Final[str] = os.path.join(DATA_DIR, 'vars.json')
+LOCAL_NGX        : Final[str] = '127.0.0.1'
+TMOUT_MINS       : Final[str] = '15' # secure_link/socat process timeout close minutes, default value
+URI_VNC          : Final[str] = '/novnc/vnc_lite.html'
+URI_SPICE        : Final[str] = '/spice/spice_auto.html'
+URI_CONSOLE      : Final[str] = '/term/xterm.html'
+CTRL_URL         : Final[str] = '/guest.html'
+BAK_PREFIX       : Final[tuple[str]] = ('cidata/','devices/','domains/','meta/','devices.json','golds.json','hosts.json','iso.json','vars.json')
+SSH_PREFIX       : Final[tuple[str]] = ('config','id_rsa','id_rsa.pub')
+PKI_PREFIX       : Final[tuple[str]] = ('cacert.pem','clientkey.pem','clientcert.pem')
+RESERVED_KEYWORD : Final[frozenset[str]] = frozenset({'vm_uuid','vm_arch','vm_create','vm_creater','META_SRV','vm_last_disk'})
+DEFAULT_BUS      : Final[MappingProxyType[str, str]] = MappingProxyType({'disk':'virtio', 'cdrom':'sata'})
 # # # # # # # # # # # # # # # # # # # # # # #
+
 # # vm define default values
 def VM_DEFAULT(arch:str, hostname:str):
     arch = arch.lower()

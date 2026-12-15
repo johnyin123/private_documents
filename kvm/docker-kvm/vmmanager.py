@@ -31,7 +31,7 @@ class LibvirtDomain:
     def next_disk(self):
         vlst = {'vd':ord('a'),'sd':ord('a'),'hd':ord('a')}
         for disk in xml.dom.minidom.parseString(self.XMLDesc).getElementsByTagName('disk'):
-            if disk.getAttribute('device') not in ['disk', 'cdrom']:
+            if disk.getAttribute('device') not in config.DEFAULT_BUS:
                 continue
             dev = disk.getElementsByTagName('target')[0].getAttribute('dev')
             vlst[dev[:2]] = ord(dev[-1])+1
@@ -65,7 +65,7 @@ class LibvirtDomain:
         disk_lst = []
         for disk in xml.dom.minidom.parseString(self.XMLDesc).getElementsByTagName('disk'):
             device = disk.getAttribute('device')
-            if device not in ['disk', 'cdrom']:
+            if device not in config.DEFAULT_BUS:
                 continue
             dtype = disk.getAttribute('type')
             dev = disk.getElementsByTagName('target')[0].getAttribute('dev')
@@ -252,39 +252,6 @@ class VMManager:
             return utils.return_ok(f'list ok', host=info, guest=guest)
 
     @staticmethod
-    def attach_device(method:str, host:utils.AttrDict, uuid:str, dev:str, req_json)->Generator:
-        try:
-            req_json['vm_uuid'] = uuid
-            device = get_device().get_one(name=dev, kvmhost=host.get('name'))
-            tpl = template.DeviceTemplate(device.get('tpl'))
-            # all env must string
-            env = {'URL':host.get('url'), 'TYPE':tpl.devtype, 'HOSTIP':host.get('ipaddr'), 'SSHPORT':str(host.get('sshport')), 'SSHUSER':host.get('sshuser')}
-            env.update({k: v for k, v in os.environ.items() if k.upper().startswith('ACT_')})
-            gold_name = req_json.get('gold', '')
-            if len(gold_name) != 0:
-                uri = get_gold().get_one(name=gold_name, arch=host.get("arch")).get("uri")
-                req_json['gold'] = f'http://{config.LOCAL_NGX}{uri}'
-                # golds qcow2 cached in local http
-            default_bus = {'disk':'virtio', 'cdrom':'sata'}
-            bus_type = req_json.get('vm_disk_bus', default_bus.get(tpl.devtype, None))
-            if bus_type is not None:
-                req_json['vm_disk_bus'] = bus_type
-                with libvirt_connect(host.get('url')) as conn:
-                    req_json['vm_last_disk'] = LibvirtDomain(conn.lookupByUUIDString(uuid)).next_disk[bus_type]
-            if tpl.action:
-                redirect = True if logger.isEnabledFor(logging.DEBUG) else False
-                cmd = ['bash', '-eux', tpl.action] if logger.isEnabledFor(logging.DEBUG) else ['bash', '-eu', tpl.action]
-                for line in utils.ProcList().wait_proc(uuid, cmd, 0, redirect, json.dumps(req_json, indent=4, default=str), **env):
-                    logger.debug(line.strip())
-                    yield line
-            with libvirt_connect(host.get('url')) as conn:
-                dom = conn.lookupByUUIDString(uuid)
-                dom.attachDeviceFlags(tpl.render(**req_json), dom_flags(LibvirtDomain(dom).state))
-            yield utils.return_ok(f'attach {dev} device ok, if live attach, maybe need reboot', uuid=uuid)
-        except Exception as e:
-            yield utils.deal_except(f'attach {dev} device', e)
-
-    @staticmethod
     def create(method:str, host:utils.AttrDict, req_json)->str:
         req_json['vm_creater'] = utils.login_name(flask.request.headers.get('Authorization', flask.request.cookies.get('token', '')))
         for key in ['vm_uuid','vm_arch','vm_create']:
@@ -375,8 +342,7 @@ class VMManager:
             dom = conn.lookupByUUIDString(uuid)
             domain = LibvirtDomain(dom)
             mdconfig = domain.mdconfig
-            keys_to_exclude = ("vm_create", "vm_creater")
-            entry = {key: val for key, val in req_json.items() if key not in keys_to_exclude}
+            entry = {key: val for key, val in req_json.items() if key not in config.RESERVED_KEYWORD}
             # if not entry:
             #     return utils.return_err(400, 'set metadata', 'not support')
             mdconfig.update(entry)
