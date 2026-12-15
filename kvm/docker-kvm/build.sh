@@ -32,6 +32,7 @@ chmod 644 ${fn}.so.x86_64
 aarch64-linux-gnu-gcc -fPIC -shared `aarch64-linux-gnu-python3-config --cflags --ldflags` ${fn}.c -o ${fn}.so.aarch64
 aarch64-linux-gnu-strip ${fn}.so.aarch64
 chmod 644 ${fn}.so.aarch64
+rm -f ${fn}.c
 
 for fn in ${WEB_APP[@]}; do
     [ -e "${SRC_DIR}/${fn}.py" ] || { log  "ERROR: '${fn}' not found in '${SRC_DIR}'"; exit 1; }
@@ -44,6 +45,7 @@ for fn in ${WEB_APP[@]}; do
     aarch64-linux-gnu-gcc -fPIC -shared `aarch64-linux-gnu-python3-config --cflags --ldflags` ${fn}.c -o ${fn}.so.aarch64
     aarch64-linux-gnu-strip ${fn}.so.aarch64
     chmod 644 ${fn}.so.aarch64
+    rm -f ${fn}.c
 done
 
 # cython -X language_level=3 --embed console.py -o console.c
