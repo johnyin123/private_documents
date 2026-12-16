@@ -9,6 +9,7 @@ extern "C" {
 #endif
 #include <stddef.h>
 #include <stdlib.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 #include <fcgiapp.h>

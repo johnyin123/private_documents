@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from typing import Any, Dict, Generator
+from typing import Any, Dict, List, Generator
 import flask, logging, libvirt, base64, json, contextlib, xml.dom.minidom, functools
 import config, utils
 logger = logging.getLogger(__name__)
