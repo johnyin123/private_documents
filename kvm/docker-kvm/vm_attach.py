@@ -11,14 +11,14 @@ def attach_job(req_json:Dict[str, Any], host:utils.AttrDict, device:utils.AttrDi
         uri = get_gold().get_one(name=gold_name, arch=host.get("arch")).get("uri")
         req_json['gold'] = f'http://{config.LOCAL_NGX}{uri}'  # golds qcow2 cached in local http
     try:
-        # all env must string
-        env = {'URL':host.get('url'), 'TYPE':tpl.devtype, 'HOSTIP':host.get('ipaddr'), 'SSHPORT':str(host.get('sshport')), 'SSHUSER':host.get('sshuser')}
         bus_type = req_json.get('vm_disk_bus', config.DEFAULT_BUS.get(tpl.devtype, None))
         if bus_type is not None:
             req_json['vm_disk_bus'] = bus_type
             with webutils.libvirt_connect(host.get('url')) as conn:
                 req_json['vm_last_disk'] = webutils.LibvirtDomain(conn.lookupByUUIDString(req_json['vm_uuid'])).next_disk[bus_type]
         if tpl.action:
+            # all env must string
+            env = {'URL':host.get('url'), 'TYPE':tpl.devtype, 'HOSTIP':host.get('ipaddr'), 'SSHPORT':str(host.get('sshport')), 'SSHUSER':host.get('sshuser')}
             redirect = True if logger.isEnabledFor(logging.DEBUG) else False
             cmd = ['bash', '-eux', tpl.action] if logger.isEnabledFor(logging.DEBUG) else ['bash', '-eu', tpl.action]
             for line in utils.ProcList().wait_proc(req_json['vm_uuid'], cmd, 0, redirect, json.dumps(req_json, indent=4, default=str), **env):

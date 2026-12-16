@@ -26,10 +26,10 @@ make clean
 fn=flask_app
 log  "OK: build ${fn}"
 cython -X language_level=3 ${fn}.py -o ${fn}.c
-gcc -fPIC -shared `python3-config --cflags --ldflags` ${fn}.c -o ${fn}.so.x86_64
+gcc -pipe -fPIC -shared `python3-config --cflags --ldflags` ${fn}.c -o ${fn}.so.x86_64
 strip ${fn}.so.x86_64
 chmod 644 ${fn}.so.x86_64
-aarch64-linux-gnu-gcc -fPIC -shared `aarch64-linux-gnu-python3-config --cflags --ldflags` ${fn}.c -o ${fn}.so.aarch64
+aarch64-linux-gnu-gcc -pipe -fPIC -shared `aarch64-linux-gnu-python3-config --cflags --ldflags` ${fn}.c -o ${fn}.so.aarch64
 aarch64-linux-gnu-strip ${fn}.so.aarch64
 chmod 644 ${fn}.so.aarch64
 rm -f ${fn}.c
@@ -39,10 +39,10 @@ for fn in ${WEB_APP[@]}; do
     [ -h "${CURR_DIR}/${fn}.py" ] || { ln -s ${SRC_DIR}/${fn}.py; }
     log  "OK: build ${fn}"
     cython -X language_level=3 ${fn}.py -o ${fn}.c
-    gcc -fPIC -shared `python3-config --cflags --ldflags` ${fn}.c -o ${fn}.so.x86_64
+    gcc -pipe -fPIC -shared `python3-config --cflags --ldflags` ${fn}.c -o ${fn}.so.x86_64
     strip ${fn}.so.x86_64
     chmod 644 ${fn}.so.x86_64
-    aarch64-linux-gnu-gcc -fPIC -shared `aarch64-linux-gnu-python3-config --cflags --ldflags` ${fn}.c -o ${fn}.so.aarch64
+    aarch64-linux-gnu-gcc -pipe -fPIC -shared `aarch64-linux-gnu-python3-config --cflags --ldflags` ${fn}.c -o ${fn}.so.aarch64
     aarch64-linux-gnu-strip ${fn}.so.aarch64
     chmod 644 ${fn}.so.aarch64
     rm -f ${fn}.c
