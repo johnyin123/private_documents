@@ -25,7 +25,7 @@ static bool store_update_from_file(struct watch_tgt_t *dbf, const char *dir_name
     int fd = open_file_safely(dir_name, dbf->filename);
     if (fd < 0) { return false; }
     pthread_rwlock_wrlock(&dbf->rwlock);
-    bool ret = read_all_fd(fd, dbf->buf, dbf->capacity, &(dbf->size));
+    bool ret = read_all_str(fd, dbf->buf, dbf->capacity, &(dbf->size));
     close(fd);
     pthread_rwlock_unlock(&dbf->rwlock);
     return ret;

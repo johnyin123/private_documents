@@ -117,7 +117,7 @@ server {
     listen unix:/tmp/authsrv.sock;
     server_name _;
     location = /api/login {
-        proxy_cache off;
+        fastcgi_cache off;
         if ($request_method !~ ^(POST)$) { return 405; }
         include /etc/nginx/fastcgi_params;
         fastcgi_pass real_api_auth;

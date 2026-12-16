@@ -131,7 +131,7 @@ static inline int open_file_safely(const char *dirname, const char *filename) {
     close(dfd);
     return ffd;
 }
-static inline bool read_all_fd(int fd, char *buf, size_t len, size_t *total) {
+static inline bool read_all_str(int fd, char *buf, size_t len, size_t *total) {
     if (!buf) { return false; }
     if (total) { *total = 0; }
     size_t bytes_read = 0;
