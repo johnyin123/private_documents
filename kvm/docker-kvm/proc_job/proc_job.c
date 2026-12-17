@@ -10,7 +10,7 @@
 #include <sys/wait.h>
 
 #define RESPONSE_ERROR(r, c, name, msg)    SEND_RESPONSE((r), (c), MIME_JSON, "{\"result\":\"ERR\",\"code\":%d,\"name\":\"%s\",\"desc\":\"%s\"}", c, name, msg)
-#define SEND_ERR(r, c, name, msg)          FCGX_FPrintF((r)->out, "{\"result\":\"ERR\",\"code\":%d,\"name\":\"%s\",\"desc\":\"%s\"}", c, name, msg)
+#define SEND_ERR(r, c, name, msg)          ({ int _result; log_error("fcgi %s", msg); _result = FCGX_FPrintF((r)->out, "{\"result\":\"ERR\",\"code\":%d,\"name\":\"%s\",\"desc\":\"%s\"}", c, name, msg); _result; })
 #define SEND_OK(r, uuid, msg)              FCGX_FPrintF((r)->out, "{\"result\":\"OK\",\"desc\":\"%s\",\"uuid\":\"%s\"}", msg, uuid)
 
 struct thread_arg_t {
@@ -39,30 +39,28 @@ static int execute_job(FCGX_Request *req, const char *vm_uuid) {
     char buffer[PATH_MAX], cmd[PATH_MAX];
     snprintf(buffer, sizeof(buffer), "%s/%s", g_env.job_dir, vm_uuid);
     int fd = open_file_safely(buffer, "cmd");
-    if (fd < 0) { return RESPONSE_ERROR(req, HTTP_404, "cmd", "cmd nofound"); }
+    if (fd < 0) { return RESPONSE_ERROR(req, HTTP_404, "cmd nofound", strerror(errno)); }
     bool ret = read_all_str(fd, cmd, sizeof(cmd), NULL);
     close(fd);
-    if (!ret) { return RESPONSE_ERROR(req, HTTP_404, "cmd", "cmd read error"); }
+    if (!ret) { return RESPONSE_ERROR(req, HTTP_404, "cmd read error", strerror(errno)); }
 
     fd = open_file_safely(buffer, "env");
-    if (fd < 0) { return RESPONSE_ERROR(req, HTTP_404, "env", "env nofound"); }
+    if (fd < 0) { return RESPONSE_ERROR(req, HTTP_404, "env nofound", strerror(errno)); }
     ret = read_all_str(fd, env.buf, sizeof(env.buf), NULL);
     close(fd);
-    if (!ret) { return RESPONSE_ERROR(req, HTTP_404, "env", "env read error"); }
+    if (!ret) { return RESPONSE_ERROR(req, HTTP_404, "env read error", strerror(errno)); }
     parse_env(&env);
 
     FCGX_FPrintF(req->out, "Content-Type: text/event-stream\r\nCache-Control: no-cache\r\nX-Accel-Buffering: no\r\n\r\n");
     FCGX_FFlush(req->out);
     int out_pipe[2];
     if (pipe(out_pipe) < 0) {
-        log_error("pipe(out) failed");
-        return SEND_ERR(req, 998, "pipe", "pipe(out) failed");
+        return SEND_ERR(req, 998, "pipe(out) failed", strerror(errno));
     }
     pid_t pid = fork();
     if (pid < 0) {
         close(out_pipe[0]); close(out_pipe[1]);
-        log_error("fork failed");
-        return SEND_ERR(req, 998, "fork", "fork failed");
+        return SEND_ERR(req, 998, "fork failed", strerror(errno));
     }
     if (pid == 0) {
         /* Child */
@@ -130,10 +128,10 @@ static int execute_job(FCGX_Request *req, const char *vm_uuid) {
         const char *uri = env_store_get(&env, "URL");
         if (!uri) { return SEND_ERR(req, 998, "PROC", "env uri nofound"); }
         struct virt_ctx ctx;
-        if (!virt_ctx_init(&ctx, uri, vm_uuid)) { return SEND_ERR(req, 998, "PROC", "virt_ctx_init failed"); }
+        if (!virt_ctx_init(&ctx, uri, vm_uuid)) { return SEND_ERR(req, 998, "virt_ctx_init failed", virGetLastErrorMessage()); }
         ret = virt_attach(&ctx, buffer);
         virt_ctx_cleanup(&ctx);
-        if (!ret) { return SEND_ERR(req, 998, "PROC", "attach error"); }
+        if (!ret) { return SEND_ERR(req, 998, "attach error", virGetLastErrorMessage()); }
         return SEND_OK(req, vm_uuid, "attach device ok, if live attach, maybe need reboot");
     }
     log_error("%s %swith exit code: %d", vm_uuid, timed_out ? "timeout ":"",  WEXITSTATUS(status));
