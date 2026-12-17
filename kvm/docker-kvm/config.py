@@ -13,6 +13,7 @@ ETCD_CERT        : Final[str | None] = os.environ.get('ETCD_CERT')
 DATA_DIR         : Final[str] = os.environ.get('DATA_DIR', '/dev/shm/simplekvm/work' if ETCD_PREFIX else os.path.join(os.path.expanduser("~"), "work"))
 # # share with websockify process.(local not need persistent)
 TOKEN_DIR        : Final[str] = os.environ.get('TOKEN_DIR', '/dev/shm/simplekvm/token')
+JOB_DIR          : Final[str] = os.environ.get('JOB_DIR', '/dev/shm/simplekvm/job')
 
 # # clout-init: net http://META_SRV/(uuid)/(meta-data|user-data) (domain.tpl)
 # # clout-init: iso http://META_SRV/(uuid)/cidata.iso
@@ -57,4 +58,4 @@ def VM_DEFAULT(arch:str, hostname:str):
 
 def dumps():
     ACT_PARMS={k: v for k, v in os.environ.items() if k.upper().startswith('ACT_')}
-    return {'DATA_DIR': DATA_DIR, 'TOKEN_DIR': TOKEN_DIR, 'ETCD_PREFIX': ETCD_PREFIX, 'ETCD_SRV': ETCD_SRV, 'ETCD_PORT': ETCD_PORT, 'ETCD_CA': ETCD_CA, 'ETCD_KEY': ETCD_KEY, 'ETCD_CERT': ETCD_CERT, 'META_SRV': META_SRV, 'MAIL':'johnyin.news@163.com','VERSION':'edd1236b', **ACT_PARMS}
+    return {'DATA_DIR': DATA_DIR, 'TOKEN_DIR': TOKEN_DIR, 'ETCD_PREFIX': ETCD_PREFIX, 'ETCD_SRV': ETCD_SRV, 'ETCD_PORT': ETCD_PORT, 'ETCD_CA': ETCD_CA, 'ETCD_KEY': ETCD_KEY, 'ETCD_CERT': ETCD_CERT, 'META_SRV': META_SRV, 'MAIL':'johnyin.news@163.com','VERSION':'v1.1', **ACT_PARMS}

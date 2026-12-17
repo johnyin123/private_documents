@@ -9,6 +9,7 @@ extern "C" {
 #endif
 
 #include <limits.h>
+#include <signal.h>
 typedef struct {
     char socket_path[PATH_MAX];
     unsigned int expire_sec;
@@ -16,8 +17,10 @@ typedef struct {
         unsigned char pri_key[4096], pub_key[4096];
         int pri_len, pub_len;
     };
+    volatile sig_atomic_t exiting;
     int trace_level;
 } g_env_t;
+#define N_WORKERS     4
 #define MAX_POST_JSON 4096
 #define EXPIRE_SEC    3600
 #define UNIX_SOCK     "/tmp/api_auth.sock"
@@ -44,6 +47,7 @@ typedef struct {
 g_env_t g_env = {
     .socket_path = UNIX_SOCK,
     .expire_sec = EXPIRE_SEC,
+    .exiting = 0,
     .trace_level = LOG_ERR,
 };
 const int *trace_level = &g_env.trace_level;
@@ -82,8 +86,12 @@ static inline int parse_command_line(int argc, char **argv) {
 #endif
 #include <stdbool.h>
 #include <stddef.h>
+struct user_t {
+    char username[128];
+    char password[128];
+};
 bool ldap_login(const char *srv_url, const char *base_dn, const char *uid_attr, const char *username, const char *password);
-bool parse_login_json(const char *json, char *user, size_t user_sz, char *pass, size_t pass_sz);
+bool parse_login_json(const char *js, size_t js_len, struct user_t *ret);
 bool sign_jwt_rs256(const char *name, unsigned int expire_sec, const unsigned char *pri_key, int pri_len, char *token, size_t len);
 bool verify_jwt_rs256(const char *token, const unsigned char *pub_key, int pub_len, char *user, size_t len);
 #define MSG_AUTH_OK "{\"result\":\"OK\",\"desc\":\"login ok\",\"token\":\"%s\",\"expires\":%d}"

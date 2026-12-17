@@ -1,0 +1,10 @@
+CROSS_COMPILE=aarch64-linux-gnu-
+EXE     ?=proc_job.aarch64
+SRC      =proc_job.c fcgiutils.c virt_oper.c
+CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-loops
+CFLAGS  +=-ffunction-sections -fdata-sections
+LDFLAGS +=-Wl,--gc-sections
+LDFLAGS +=-lfcgi
+LIBFLAGS+=`pkg-config --libs libvirt`
+INC_PATH+=-I./mylibs.linux-aarch64/include
+LIB_PATH+=-L./mylibs.linux-aarch64/lib

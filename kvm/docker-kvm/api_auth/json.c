@@ -1,58 +1,25 @@
-#include <stdbool.h>
-#include <stddef.h>
-#include <string.h>
-static const char *skip_ws(const char *p) {
-    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
-    return p;
-}
-static const char *read_str(const char *p, char *dst, size_t max) {
-    if (*p++ != '"') return NULL;
-    size_t n = 0;
-    while (*p && *p != '"') {
-        unsigned char c = (unsigned char)*p++;
-        if (c < 0x20) return NULL; /* Unescaped control chars forbidden by RFC 8259 */
-        if (c == '\\') {
-            switch (*p++) {
-                case '"':  c = '"';  break;
-                case '\\': c = '\\'; break;
-                case '/':  c = '/';  break;
-                case 'b':  c = '\b'; break;
-                case 'f':  c = '\f'; break;
-                case 'n':  c = '\n'; break;
-                case 'r':  c = '\r'; break;
-                case 't':  c = '\t'; break;
-                default:   return NULL; /* Reject unsupported escapes (\u, NUL, etc.) */
-            }
-        }
-        if (n + 1 >= max) return NULL;
-        dst[n++] = (char)c;
+#include "api_auth.h"
+#include "json_utils.h"
+#define CFG_JSON_TYPE_MAP(X)     \
+    X(STR, username, "username") \
+    X(STR, password, "password")
+bool parse_login_json(const char *js, size_t js_len, struct user_t *ret) {
+    if (!js || !js_len || !ret) { return false; }
+    *ret = (struct user_t){0};
+    jsmntok_t tokens[10];
+    jsmn_parser parser;
+    jsmn_init(&parser);
+    int tok_cnt = jsmn_parse(&parser, js, js_len, tokens, ARRAY_LEN(tokens));
+    if (tok_cnt < 1 || tokens[0].type != JSMN_OBJECT) { return false; }
+    for (int i = 1; i + 1 < tok_cnt; i = skip_token(tokens, tok_cnt, i + 1)) {
+        if (tokens[i].type != JSMN_STRING) { return false; }
+        bool ok = true;
+        if (0) {}
+        #define X(kind, name, key) \
+            else if (tok_eq(js, &tokens[i], key)) ok = CALL_##kind(js, &tokens[i + 1], ret->name);
+        CFG_JSON_TYPE_MAP(X)
+        #undef X
+        if (!ok) { return false; }
     }
-    if (*p != '"') return NULL;
-    dst[n] = '\0';
-    return p + 1;
-}
-bool parse_login_json(const char *json, char *user, size_t user_sz, char *pass, size_t pass_sz) {
-    if (!json || !user || !pass || user_sz < 2 || pass_sz < 2) { return false; }
-    bool has_user = false, has_pass = false;
-    const char *p = skip_ws(json);
-    if (*p != '{') { return false; }
-    p = skip_ws(p + 1);
-    while (*p) {
-        char key[16];
-        if (!(p = read_str(p, key, sizeof(key))))  { return false; }
-        if (*(p = skip_ws(p)) != ':')  { return false; }
-        p = skip_ws(p + 1);
-        if (strcmp(key, "username") == 0 && !has_user) {
-            if (!(p = read_str(p, user, user_sz)) || !user[0])  { return false; }
-            has_user = true;
-        } else if (strcmp(key, "password") == 0 && !has_pass) {
-            if (!(p = read_str(p, pass, pass_sz)) || !pass[0])  { return false; }
-            has_pass = true;
-        } else { return false; }
-        p = skip_ws(p);
-        if (*p == '}') { return (*skip_ws(p + 1) == '\0') && has_user && has_pass; }
-        if (*p != ',') { return false; }
-        p = skip_ws(p + 1);
-    }
-    return false;
+    return true;
 }

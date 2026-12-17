@@ -118,14 +118,24 @@ static inline const char* req_query(FCGX_Request *r) {
 static inline const char* req_cookie(FCGX_Request *r) {
     return req_get_header(r, "HTTP_COOKIE");
 }
-static inline int req_content_length(FCGX_Request *r) {
+static inline unsigned long req_content_length(FCGX_Request *r) {
     const char *len_str = req_get_header(r, "CONTENT_LENGTH");
-    return len_str ? atoi(len_str) : 0;
+    return len_str ? strtol(len_str, NULL, 10) : 0;
 }
-static inline int req_body(FCGX_Request *req, char *out, size_t out_len) {
-    int len = req_content_length(req);
-    if(len<=0||len>(int)out_len) return -1;
-    return FCGX_GetStr(out, out_len, req->in);
+static inline int req_body(FCGX_Request *req, char *dst, size_t dst_size) {
+    unsigned long content_len = req_content_length(req);
+    if (content_len == 0 || content_len >= dst_size) { return -3; /* Reject empty or oversized payloads */ }
+    int total_read = 0;
+    while ((unsigned long)total_read < content_len) {
+        int n = FCGX_GetStr(dst + total_read, (int)(content_len - (unsigned long)total_read), req->in);
+        if (n <= 0) {
+            dst[0] = '\0';
+            return -4; /* Client disconnected prematurely */
+        }
+        total_read += n;
+    }
+    dst[total_read] = '\0';
+    return total_read;
 }
 static inline bool query_get(const char *qs, const char *key, char *out, size_t out_sz) {
     if (!qs || !key || !out || out_sz == 0) return false;

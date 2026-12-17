@@ -21,7 +21,7 @@ readonly ALL_PUBKEY=${USER_HOME}/.pki/libvirt/clientcert.pem
 readonly JWT_PRIKEY=${ALL_PRIKEY}
 readonly JWT_PUBKEY=${USER_HOME}/pubkey.pem
 readonly TOKEN_DIR=/dev/shm/simplekvm/token
-
+readonly JOB_DIR=/dev/shm/simplekvm/job
 SOURCE_DIR=${1:?$(echo "input SOURCE DIR"; exit 1;)}
 [ "$(id -u)" -eq 0 ] || { log "need root user run"; exit 1; }
 for fn in make_docker_image.sh tpl_overlay.sh; do
@@ -227,6 +227,17 @@ server {
         proxy_pass http://api_srv$auth_request_uri;
         proxy_pass_request_body off;
         proxy_set_header Content-Length "";
+    }
+    location /proc_job {
+        internal;
+        fastcgi_cache off;
+        fastcgi_param CONTENT_LENGTH "0";
+        include /etc/nginx/fastcgi_params;
+        fastcgi_buffering off;
+        fastcgi_request_buffering off;
+        fastcgi_pass_request_headers off;
+        fastcgi_pass_request_body off;
+        fastcgi_pass unix:/tmp/proc_job.sock;
     }
     location /vm/ {
         auth_request @api_auth;
@@ -499,9 +510,22 @@ stderr_logfile=/dev/stdout
 stdout_logfile_maxbytes=0
 stderr_logfile_maxbytes=0
 
+[program:proc_job]
+umask=0022
+environment=HOME="${USER_HOME}",JOB_DIR="${JOB_DIR}"
+command=/app/proc_job --sock /tmp/proc_job.sock
+autostart=true
+autorestart=true
+startretries=5
+user=simplekvm
+stdout_logfile=/dev/stdout
+stderr_logfile=/dev/stdout
+stdout_logfile_maxbytes=0
+stderr_logfile_maxbytes=0
+
 [program:simplekvm]
 umask=0022
-environment=HOME="${USER_HOME}",TOKEN_DIR="${TOKEN_DIR}"
+environment=HOME="${USER_HOME}",TOKEN_DIR="${TOKEN_DIR}",JOB_DIR="${JOB_DIR}"
 command=gunicorn --chdir /app --bind unix:/tmp/simplekvm.sock --umask 077 --max-requests 50000 --preload --workers=1 --threads=2 --access-logformat 'API %%(r)s %%(s)s %%(M)sms len=%%(B)s' --access-logfile='-' 'main:create_app()'
 autostart=true
 autorestart=true

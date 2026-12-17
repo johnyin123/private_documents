@@ -4,7 +4,20 @@
 #include "fcgiutils.h"
 #include <fcgiapp.h>
 #include <string.h>
-#define N_WORKERS  4
+
+struct thread_arg_t {
+    int sock;
+    const char* ldap_base_dn;
+    const char* ldap_uid_fmt;
+    const char* ldap_srv_url;
+} t_args = { .sock = -1, };
+static void int_exit(int sig) {
+    UNUSED(sig);
+    log_info("EXIT!!");
+    g_env.exiting = 1;
+    FCGX_ShutdownPending(); // Tells libfcgi to stop retrying accept() on EINTR
+    shutdown(t_args.sock, SHUT_RDWR);
+}
 /* --- Helper: Read PEM file into a memory buffer --- */
 static int read_file(const char *path, unsigned char *buf, size_t sz) {
     if(!buf || sz<=1) return -1;
@@ -17,45 +30,26 @@ static int read_file(const char *path, unsigned char *buf, size_t sz) {
     return n;
 }
 /* --- FastCGI Request Router --- */
-#include <sys/stat.h>
-#include <unistd.h>
-static int fcgx_read_post_json(FCGX_Request *req, char *dst, size_t dst_size) {
-    if (!req || !dst || dst_size < 2) { return -1; }
-    const char *clen_str = FCGX_GetParam("CONTENT_LENGTH", req->envp);
-    if (!clen_str || clen_str[0] == '\0') { return -2; }
-    char *endptr = NULL;
-    unsigned long content_len = strtoul(clen_str, &endptr, 10);
-    if (*endptr != '\0' || content_len == 0 || content_len >= dst_size) { return -3; /* Reject empty or oversized payloads */ }
-    int total_read = 0;
-    while ((unsigned long)total_read < content_len) {
-        int n = FCGX_GetStr(dst + total_read, (int)(content_len - (unsigned long)total_read), req->in);
-        if (n <= 0) {
-            dst[0] = '\0';
-            return -4; /* Client disconnected prematurely */
-        }
-        total_read += n;
-    }
-    dst[total_read] = '\0';
-    return total_read;
-}
 static int api_login(FCGX_Request *req, const char *srv_url, const char *base_dn, const char *uid_attr) {
-    char buf[MAX_POST_JSON], user[128], pass[128];
-    if (fcgx_read_post_json(req, buf, sizeof(buf)) > 0) {
-        log_debug("json [%s]", buf);
-        if (parse_login_json(buf, user, sizeof(user), pass, sizeof(pass))) {
-            log_debug("user [%s], pass [%s]", user, pass);
+    char buf[MAX_POST_JSON];
+    struct user_t user;
+    int ret = req_body(req, buf, sizeof(buf));
+    if (ret > 0) {
+        log_debug("json [%.*s]", ret, buf);
+        if (parse_login_json(buf, ret, &user)) {
+            log_debug("user [%s], pass [%s]", user.username, user.password);
             if (srv_url) {
-                if (!ldap_login(srv_url, base_dn, uid_attr, user, pass)) {
+                if (!ldap_login(srv_url, base_dn, uid_attr, user.username, user.password)) {
                     return SEND_RESPONSE(req,  HTTP_401, MIME_JSON, MSG_HTTP401);
                 }
             } else {
-                if (strcmp(user, DEMO_USER) != 0 || strcmp(pass, DEMO_PASS) != 0) {
+                if (strcmp(user.username, DEMO_USER) != 0 || strcmp(user.password, DEMO_PASS) != 0) {
                     return SEND_RESPONSE(req,  HTTP_401, MIME_JSON, MSG_HTTP401);
                 }
                 log_error("NO LDAP SET, use demo user[%s:%s]", DEMO_USER, DEMO_PASS);
             }
-            log_debug("user [%s], pass [%s] login ok", user, pass);
-            if (sign_jwt_rs256(user, g_env.expire_sec, g_env.pri_key, g_env.pri_len, buf, sizeof(buf))) {
+            log_debug("user [%s], pass [%s] login ok", user.username, user.password);
+            if (sign_jwt_rs256(user.username, g_env.expire_sec, g_env.pri_key, g_env.pri_len, buf, sizeof(buf))) {
                 return SEND_RESPONSE(req,  HTTP_200, MIME_JSON, MSG_AUTH_OK, buf, g_env.expire_sec);
             }
         }
@@ -92,7 +86,7 @@ static bool get_cookie_value(FCGX_Request* req, const char* key, char* val, size
     }
     return false;
 }
-static int api_refresh(FCGX_Request *req, const char *srv_url, const char *base_dn, const char *uid_attr) {
+static int api_refresh(FCGX_Request *req) {
     char buf[MAX_POST_JSON], user[128];
     const char *auth_hdr = FCGX_GetParam("HTTP_AUTHORIZATION", req->envp);
     if (!auth_hdr || strncmp(auth_hdr, "Bearer ", 7) != 0) {
@@ -111,34 +105,30 @@ static int api_refresh(FCGX_Request *req, const char *srv_url, const char *base_
     }
     return SEND_RESPONSE(req,  HTTP_400, MIME_JSON, MSG_HTTP400);
 }
-struct thread_arg_t {
-    int sock;
-    const char* ldap_base_dn;
-    const char* ldap_uid_fmt;
-    const char* ldap_srv_url;
-};
 static void *worker_thread(void *arg) {
-    struct thread_arg_t *t_args = arg;
-    for (;;) {
-        FCGX_Request req;
-        if ((FCGX_InitRequest(&req, t_args->sock, 0)!=0) || (FCGX_Accept_r(&req)!=0)) {
-            FCGX_Finish_r(&req);
-            continue;
-        }
+    struct thread_arg_t *p_args = arg;
+    FCGX_Request req;
+    if (FCGX_InitRequest(&req, p_args->sock, 0) != 0) {
+        log_error("FCGX_InitRequest failed");
+        return NULL;
+    }
+    while (!g_env.exiting && FCGX_Accept_r(&req) == 0 ) {
         const char *uri = FCGX_GetParam("DOCUMENT_URI", req.envp);
         const char *method = FCGX_GetParam("REQUEST_METHOD", req.envp);
         if (uri && strcmp(uri, "/api/login") == 0 && method && strcmp(method, "POST") == 0) {
-            api_login(&req, t_args->ldap_srv_url, t_args->ldap_base_dn, t_args->ldap_uid_fmt);
+            api_login(&req, p_args->ldap_srv_url, p_args->ldap_base_dn, p_args->ldap_uid_fmt);
         } else if (uri && strcmp(uri, "/api/refresh") == 0 && method && strcmp(method, "GET") == 0) {
-            api_refresh(&req, t_args->ldap_srv_url, t_args->ldap_base_dn, t_args->ldap_uid_fmt);
+            api_refresh(&req);
         } else {
             SEND_RESPONSE(&req,  HTTP_404, MIME_JSON, MSG_HTTP404);
         }
         FCGX_Finish_r(&req);
     }
     log_info("worker exit");
+    FCGX_Free(&req, 0);
     return NULL;
 }
+#include <sys/stat.h>
 #include <pthread.h>
 #include <signal.h>
 int main(int argc, char *argv[]) {
@@ -147,8 +137,9 @@ int main(int argc, char *argv[]) {
     for(int i=0;i<parse_command_line(argc, argv);i++) {
         fprintf(stderr, "argument %d [%s]", i, argv[optind+i]);
     }
+    signal(SIGINT, int_exit);
+    signal(SIGTERM, int_exit);
     signal(SIGPIPE, SIG_IGN); /* Ignore SIGPIPE client disconnects don't crash */
-    struct thread_arg_t t_args = { .sock = -1, };
     t_args.ldap_base_dn = get_env("LDAP_BASE_DN", LDAP_BASE_DN);
     t_args.ldap_uid_fmt = get_env("LDAP_UID_FMT", LDAP_UID_FMT);
     t_args.ldap_srv_url = get_env("LDAP_SRV_URL", NULL);
