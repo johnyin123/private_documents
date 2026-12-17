@@ -38,7 +38,7 @@ static int on_ws(struct lws *wsi, enum lws_callback_reasons reason, void *user, 
             if (!rb_create(&sess->unix_to_ws, sess->u2w, sizeof(sess->u2w))) { return -1; };
             // if (lws_hdr_copy(wsi, uri, sizeof(uri), WSI_TOKEN_GET_URI) <= 0) { return -1; }
             char val[512];
-            if (lws_get_urlarg_by_name_safe(wsi, "token", val, sizeof(val)) <= 0) { return -1; }
+            if (lws_get_urlarg_by_name_safe(wsi, "token=", val, sizeof(val)) <= 0) { return -1; }
             if (!get_backend(val, &(sess->backend))) { return -1; }
             // Connect to the Unix Domain Socket in RAW mode
             struct lws_client_connect_info ccinfo = {0};
@@ -91,7 +91,9 @@ static int on_ws(struct lws *wsi, enum lws_callback_reasons reason, void *user, 
             if (sess) {
                 sess->ws_wsi = NULL;
                 if (sess->unix_wsi) {
+                    lws_set_opaque_user_data(sess->unix_wsi, NULL);
                     lws_set_timeout(sess->unix_wsi, PENDING_TIMEOUT_CLOSE_SEND, LWS_TO_KILL_ASYNC);
+                    sess->unix_wsi = NULL;
                 }
             }
             break;
@@ -174,6 +176,7 @@ static struct lws_protocols protocols[] = {
 static volatile sig_atomic_t interrupted;
 static void on_signal(int sig) {
     (void)sig;
+    log_error("on_signal %d, quit", sig);
     interrupted = 1;
 }
 int main(int argc, char **argv) {
