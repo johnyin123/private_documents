@@ -268,6 +268,9 @@ int main(int argc, char **argv) {
     const char *e_val = getenv("TRACE");
     if (e_val) g_env.trace_level = atoi(e_val);
     if (2 != parse_command_line(argc, argv)) { usage(argv[0]); return EXIT_FAILURE; }
+    e_val = get_home_dir();
+    if (e_val) { setenv("HOME", e_val, 1); }
+    else { log_error("$HOME not set!!!"); }
     signal(SIGINT, signal_handler);
     signal(SIGTERM, signal_handler);
     signal(SIGPIPE, SIG_IGN);

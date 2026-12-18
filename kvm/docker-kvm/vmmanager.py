@@ -52,7 +52,10 @@ class VMManager:
     def websockify(method:str, host:utils.AttrDict, uuid:str, disp:str='', expire:str=config.TMOUT_MINS, token:str='')->str:
         XMLDesc_Secure = None
         cmd = ['timeout', '--preserve-status', '--verbose', f'{int(expire)}m' ]
-        server = f'unix_socket:/tmp/.display.{uuid}'
+        server = f'/tmp/.display.{uuid}'
+        if os.path.exists(server):
+            os.remove(server)
+        server = f'unix_socket:{server}'
         with webutils.libvirt_connect(host.get('url')) as conn:
             dom = conn.lookupByUUIDString(uuid)
             if not dom.isActive():
@@ -66,7 +69,14 @@ class VMManager:
                 port = item.getAttribute('port')
                 if listen == '127.0.0.1' or listen == 'localhost':
                     # socat UNIX-LISTEN:/tmp/.display.{uuid},unlink-early,reuseaddr,fork EXEC:"ssh user@host socat STDIO TCP:127.0.0.1:9999"
-                    cmd += ['ssh', '-p', str(host.get("sshport")), '-N', '-o', 'StreamLocalBindUnlink=yes', '-L', f'/tmp/.display.{uuid}:{listen}:{port}', f'{host.get("sshuser")}@{host.get("ipaddr")}']
+                    cmd += ['ssh', '-p', str(host.get("sshport")), '-N', '-O', 'forward', '-o', 'ExitOnForwardFailure=yes', '-o', 'StreamLocalBindUnlink=yes', '-L', f'/tmp/.display.{uuid}:{listen}:{port}', f'{host.get("sshuser")}@{host.get("ipaddr")}']
+                    if disp == 'vnc':
+                        # first cancel forward that existing master
+                        cancel_cmd = ['ssh', '-p', str(host.get("sshport")), '-N', '-O', 'cancel', '-o', 'StreamLocalBindUnlink=yes', '-L', f'/tmp/.display.{uuid}:{listen}:{port}', f'{host.get("sshuser")}@{host.get("ipaddr")}', '||', 'true' ]
+                        for line in utils.ProcList().wait_proc(uuid, cancel_cmd):
+                            logger.info(line)
+                        # process = subprocess.Popen(cancel_cmd)
+                        # process.wait()
                 elif listen == '0.0.0.0':
                     server = f'{host.get("ipaddr")}:{port}'
                 else:

@@ -139,21 +139,10 @@ class NamedPopen(subprocess.Popen):
         super().__init__(args, *pargs, **kwargs)
 
 class ProcList:
-    def __init__(self):
-        self.pids = ShmListStore(name='pids', size=10*KiB)
-
     def wait_proc(self, uuid:str, cmd:List, tmout:int=0, redirect:bool=True, sinput:str=None, **kwargs)-> Generator:
-        try:
-            for p in self.pids.list_all(uuid=uuid):
-                logger.warning(f'PROC: {uuid} {p} found, kill all!!')
-                os.kill(p.pid, signal.SIGTERM)
-                self.pids.delete(uuid=uuid, pid=p.pid)
-        except Exception as e:
-            logger.error(f'PROC: {uuid} KILL {type(e).__name__} {str(e)}')
         output = subprocess.STDOUT if redirect else subprocess.PIPE
         with NamedPopen(cmd, name=f'worker-{uuid}', stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=output, text=True, env=kwargs) as proc:
             try:
-                self.pids.insert(uuid=uuid, pid=proc.pid, cmd=cmd)
                 logger.info(f'PROC: {uuid} timeout={tmout} PID={proc.pid} {cmd} start!!!')
                 if sinput is not None:
                     proc.stdin.write(sinput)
@@ -169,19 +158,32 @@ class ProcList:
                     raise APIException(f'PROC: {uuid} PID={proc.pid} {cmd[:2]} exit error={proc.returncode if proc.returncode > 0 else signal.Signals(-proc.returncode).name} {msg}')
             finally:
                 proc.terminate() # Ensure termination if still running
-                self.pids.delete(uuid=uuid, pid=proc.pid)
 
     def Run(self, uuid:str, cmd:List, tmout:int)->None:
-        def run_thread(uuid:str, cmd:List, tmout:int):
-            try:
-                for line in self.wait_proc(uuid, cmd, tmout):
-                    logger.info(line)
-            except Exception as e:
-                logger.error(f'{uuid} {cmd}: {type(e).__name__} {str(e)}')
-
-        # Daemon threads automatically terminate when the main program exits.
-        threading.Thread(target=run_thread, args=(uuid, cmd, tmout,), daemon=True).start()
+        process = NamedPopen(cmd,
+            name=f'worker-{uuid}',
+            env=os.environ.copy(),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            start_new_session=True,  # Protects it when the Flask request/worker finishes
+            close_fds=True
+        )
+    
+        # Drain output and reap the process in a background thread so:
+        # 1. Flask returns immediately without waiting
+        # 2. stdout buffer never fills up and hangs ssh
+        # 3. No <defunct> zombie process is left behind
+        def _monitor(proc):
+            pid = process.pid
+            logger.info(f'monitor {pid}')
+            proc.communicate()  # Reads stdout/stderr until EOF and calls proc.wait()
+            logger.info(f'monitor {pid} exit!!')
+    
+        threading.Thread(target=_monitor, args=(process,), daemon=True).start()
         time.sleep(0.3)  # sleep for wait process startup
+        return process.pid
 
 def http_file_exists(url:str)->tuple[bool, int]:
     headers = { 'User-Agent': 'simplekvm gold'}

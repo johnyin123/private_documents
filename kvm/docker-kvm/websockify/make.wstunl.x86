@@ -1,6 +1,6 @@
 CROSS_COMPILE=x86_64-linux-gnu-
 EXE     ?=wstunl.x86_64
-SRC      =websockify.c
+SRC      =websockify.c token.c
 CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-loops
 LIBFLAGS+=-lwebsockets -lcap
 LIBFLAGS+=-Wl,-rpath,./

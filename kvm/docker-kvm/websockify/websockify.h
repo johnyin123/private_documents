@@ -68,6 +68,16 @@ static inline int parse_command_line(int argc, char **argv) {
 }
 #endif
 
+#define LINE_BUF_SIZE 1024
+#define MAX_TARGET_LEN 512
+#include <stdbool.h>
+typedef struct {
+    char host[MAX_TARGET_LEN];
+    unsigned int port:16;   /* 1..65535 for TCP, 0 for Unix domain sockets */
+    bool is_unix:1;
+} token_t;
+int lookup_websockify_token(int fd, const char *token, token_t *out);
+
 #ifdef __cplusplus
 }
 #endif
