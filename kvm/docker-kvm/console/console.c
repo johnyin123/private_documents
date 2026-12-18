@@ -162,8 +162,8 @@ static int ctx_init(struct console_ctx *ctx, const char *uri, const char *uuid) 
         log_error("Cannot create UNIX socket %s: %s", ctx->socket_path, strerror(errno));
         return -1;
     }
-    if (fstat(ctx->srv_fd, &ctx->srv_stat) < 0) {
-        log_error("fstat %s: %s", ctx->socket_path, strerror(errno));
+    if (stat(ctx->socket_path, &ctx->srv_stat) < 0) {
+        log_error("stat %s: %s", ctx->socket_path, strerror(errno));
         return -1;
     }
     log_info("Socket server created: %s", ctx->socket_path);
