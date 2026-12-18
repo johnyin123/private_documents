@@ -4,8 +4,10 @@
 #include <libwebsockets.h>
 #include <string.h>
 #include <stdlib.h>
+#define WS_SPICE_PROTO  "binary"
 #define WS_PROTO        "ws-proxy"
 #define RAW_PROTO       "unix-raw"
+
 #include "ringbuffer.h"
 #define MAX_QUEUE_BYTES (4 * 1024 * 1024) /* 4 MB max queued per direction */
 typedef struct {
@@ -47,7 +49,7 @@ static int on_ws(struct lws *wsi, enum lws_callback_reasons reason, void *user, 
             if (sess->backend.is_unix) {
                 log_debug("Backend UNIX %s", sess->backend.host);
                 ccinfo.address = sess->backend.host;
-                ccinfo.host = "localhost";
+                ccinfo.host = sess->backend.host;
                 ccinfo.port = 0;
             } else {
                 log_debug("Backend tcp %s:%d", sess->backend.host, sess->backend.port);
@@ -58,8 +60,7 @@ static int on_ws(struct lws *wsi, enum lws_callback_reasons reason, void *user, 
             ccinfo.protocol = RAW_PROTO;
             ccinfo.local_protocol_name = RAW_PROTO;
             ccinfo.opaque_user_data = sess;
-            sess->unix_wsi = lws_client_connect_via_info(&ccinfo);
-            if (!sess->unix_wsi) {
+            if ((sess->unix_wsi = lws_client_connect_via_info(&ccinfo)) == NULL) {
                 log_debug("client_connect_via_info failed");
                 return -1;
             }
@@ -164,6 +165,13 @@ static struct lws_protocols protocols[] = {
         .tx_packet_size = 32768,
     },
     {
+        .name = WS_SPICE_PROTO, /* Required for spice-html5 */
+        .callback = on_ws,
+        .per_session_data_size = sizeof(session_t),
+        .rx_buffer_size = 32768,
+        .tx_packet_size = 32768,
+    },
+    {
         .name=RAW_PROTO,
         .callback=on_raw,
         .per_session_data_size=0,
@@ -189,7 +197,8 @@ int main(int argc, char **argv) {
     signal(SIGINT, on_signal);
     signal(SIGTERM, on_signal);
     signal(SIGPIPE, SIG_IGN);
-    lws_set_log_level(LLL_ERR | LLL_WARN, NULL); // LLL_NOTICE
+    lws_set_log_level(LLL_ERR | LLL_WARN, NULL);
+    //lws_set_log_level(LLL_ERR | LLL_WARN | LLL_NOTICE | LLL_INFO | LLL_HEADER | LLL_CLIENT, NULL);
     struct lws_context_creation_info info = { .iface = g_env.ip_str, .port = g_env.port, .protocols = protocols, .gid = -1, .uid = -1, };
     if (g_env.socket_path[0] != '\0') {
         info.options = LWS_SERVER_OPTION_UNIX_SOCK;
