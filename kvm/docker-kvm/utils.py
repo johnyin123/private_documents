@@ -177,8 +177,9 @@ class ProcList:
         # 3. No <defunct> zombie process is left behind
         def _monitor(proc):
             pid = process.pid
-            logger.info(f'monitor {pid}')
-            proc.communicate()  # Reads stdout/stderr until EOF and calls proc.wait()
+            logger.info(f'monitor {pid} start')
+            stdout, stderr = proc.communicate() # Reads stdout/stderr until EOF and calls proc.wait()
+            logger.debug(stdout, stderr)
             logger.info(f'monitor {pid} exit!!')
     
         threading.Thread(target=_monitor, args=(process,), daemon=True).start()

@@ -34,7 +34,6 @@ class VMManager:
     def display(method:str, host:utils.AttrDict, uuid:str, disp:str='', prefix:str='', timeout_mins:str=config.TMOUT_MINS)->str:
         expire=int(timeout_mins)
         XMLDesc_Secure = None
-        uri_map = {'vnc': config.URI_VNC,'spice':config.URI_SPICE, 'console': config.URI_CONSOLE}
         with webutils.libvirt_connect(host.get('url')) as conn:
             dom = conn.lookupByUUIDString(uuid)
             if not dom.isActive():
@@ -42,16 +41,18 @@ class VMManager:
             XMLDesc_Secure = dom.XMLDesc(libvirt.VIR_DOMAIN_XML_SECURE)
         access_tok = utils.secure_link(host.get('name'), uuid, config.CTRL_KEY, expire)
         if disp == 'console':
-            return utils.return_ok(disp, uuid=uuid, display=f'{uri_map[disp]}?password=&path={prefix}/vm/websockify', token=uuid, disp=disp, expire=expire, access=access_tok)
+            return utils.return_ok(disp, uuid=uuid, display=f'{config.URI_MAP[disp]}?password=&path={prefix}/vm/websockify', token=uuid, disp=disp, expire=expire, access=access_tok)
         for item in xml.dom.minidom.parseString(XMLDesc_Secure).getElementsByTagName('graphics'):
             disp = item.getAttribute('type')
-            return utils.return_ok(disp, uuid=uuid, display=f'{uri_map[disp]}?password={item.getAttribute("passwd")}&path={prefix}/vm/websockify', token=uuid, disp=disp, expire=expire, access=access_tok)
+            return utils.return_ok(disp, uuid=uuid, display=f'{config.URI_MAP[disp]}?password={item.getAttribute("passwd")}&path={prefix}/vm/websockify', token=uuid, disp=disp, expire=expire, access=access_tok)
         raise utils.APIException('no graphic found')
 
     @staticmethod
     def websockify(method:str, host:utils.AttrDict, uuid:str, disp:str='', expire:str=config.TMOUT_MINS, token:str='')->str:
+        if disp not in config.URI_MAP:
+            return utils.return_err(400, 'display', 'not allow')
         XMLDesc_Secure = None
-        cmd = ['timeout', '--preserve-status', '--verbose', f'{int(expire)}m' ]
+        cmd_str = '{os.path.abspath(os.path.dirname(__file__))}/console {host.get("url")} {uuid}'
         server = f'/tmp/.display.{uuid}'
         if os.path.exists(server):
             os.remove(server)
@@ -61,27 +62,22 @@ class VMManager:
             if not dom.isActive():
                 raise utils.APIException(f'vm {uuid} not running')
             XMLDesc_Secure = dom.XMLDesc(libvirt.VIR_DOMAIN_XML_SECURE)
-        if disp == 'console':
-            cmd += [f'{os.path.abspath(os.path.dirname(__file__))}/console', host.get('url'), uuid,]
-        else:
+        if disp != 'console':
             for item in xml.dom.minidom.parseString(XMLDesc_Secure).getElementsByTagName('graphics'):
                 listen = item.getAttribute('listen')
                 port = item.getAttribute('port')
                 if listen == '127.0.0.1' or listen == 'localhost':
                     # socat UNIX-LISTEN:/tmp/.display.{uuid},unlink-early,reuseaddr,fork EXEC:"ssh user@host socat STDIO TCP:127.0.0.1:9999"
-                    cmd += ['ssh', '-p', str(host.get("sshport")), '-N', '-O', 'forward', '-o', 'ExitOnForwardFailure=yes', '-o', 'StreamLocalBindUnlink=yes', '-L', f'/tmp/.display.{uuid}:{listen}:{port}', f'{host.get("sshuser")}@{host.get("ipaddr")}']
+                    cmd_str = 'ssh -p {host.get("sshport")} -N -O forward -o ExitOnForwardFailure=yes -o StreamLocalBindUnlink=yes -L /tmp/.display.{uuid}:{listen}:{port} {host.get("sshuser")}@{host.get("ipaddr")}'
                     if disp == 'vnc':
                         # first cancel forward that existing master
-                        cancel_cmd = ['ssh', '-p', str(host.get("sshport")), '-N', '-O', 'cancel', '-o', 'StreamLocalBindUnlink=yes', '-L', f'/tmp/.display.{uuid}:{listen}:{port}', f'{host.get("sshuser")}@{host.get("ipaddr")}', '||', 'true' ]
-                        for line in utils.ProcList().wait_proc(uuid, cancel_cmd):
-                            logger.info(line)
-                        # process = subprocess.Popen(cancel_cmd)
-                        # process.wait()
+                        cmd_str = 'ssh -p {host.get("sshport")} -N -O cancel -o StreamLocalBindUnlink=yes -L /tmp/.display.{uuid}:{listen}:{port} {host.get("sshuser")}@{host.get("ipaddr")} || true && ' + cmd_str;
                 elif listen == '0.0.0.0':
                     server = f'{host.get("ipaddr")}:{port}'
                 else:
                     raise utils.APIException(f'vm {uuid} graphic listen "{listen}" unknown')
-        logger.debug(f'{uuid}, token={token}, disp={disp}, expire={expire}, server={server}, cmd={cmd}')
+        logger.debug(f'{uuid}, token={token}, disp={disp}, expire={expire}, server={server}, cmd={cmd_str}')
+        cmd = ['timeout', '--preserve-status', '--verbose', f'{int(expire)}m', "bash", "-c", cmd_str ]
         utils.ProcList().Run(uuid, cmd, int(expire)*60)
         utils.file_save(os.path.join(config.TOKEN_DIR, uuid), f'{uuid}: {server}'.encode('utf-8'))
         return utils.return_ok('websockify', uuid=uuid)
@@ -169,7 +165,7 @@ class VMManager:
     def ctrl_url(method:str, host:utils.AttrDict, uuid:str, epoch:str)->str:
         tmout = int((int(epoch) - datetime.datetime.now().timestamp()) // 60)
         access_tok = utils.secure_link(host.get('name'), uuid, config.CTRL_KEY, tmout)
-        return utils.return_ok('ctrl ui', uuid=uuid, url=config.CTRL_URL, token=access_tok, expire=f'{datetime.datetime.fromtimestamp(int(epoch))}')
+        return utils.return_ok('ctrl ui', uuid=uuid, url=config.USER_PANEL, token=access_tok, expire=f'{datetime.datetime.fromtimestamp(int(epoch))}')
 
     @staticmethod
     def blksize(method:str, host:utils.AttrDict, uuid:str, dev:str)->str:
