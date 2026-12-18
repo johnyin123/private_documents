@@ -486,6 +486,8 @@ stdout_logfile_maxbytes=0
 stderr_logfile_maxbytes=0
 
 [program:wstunl]
+umask=0022
+environment=HOME="${USER_HOME}"
 command=/app/wstunl -t ${TOKEN_DIR} -u /tmp/websockify.sock
 autostart=true
 autorestart=true
@@ -499,7 +501,7 @@ stderr_logfile_maxbytes=0
 
 [program:api_auth]
 umask=0022
-environment=LDAP_BASE_DN="${LDAP_BASE_DN:-ou=people,dc=neusoft,dc=internal}",JWT_PUBKEY=${JWT_PUBKEY},JWT_PRIKEY=${JWT_PRIKEY}
+environment=HOME="${USER_HOME}",LDAP_BASE_DN="${LDAP_BASE_DN:-ou=people,dc=neusoft,dc=internal}",JWT_PUBKEY=${JWT_PUBKEY},JWT_PRIKEY=${JWT_PRIKEY}
 command=/app/api_auth --sock /tmp/api_auth.sock
 autostart=true
 autorestart=true
