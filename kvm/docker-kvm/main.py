@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-import flask_app, flask, io, os, sys, json, logging, datetime, socket, binascii, time
+import flask_app, flask, io, os, sys, json, logging, datetime, socket, binascii, time, shlex
 import vmmanager, config, template, utils, webutils, vm_attach, vm_create
 from database import get_host, get_device, get_gold, get_iso, get_guest, get_vars, db_reload_all
 logger = logging.getLogger(__name__)
@@ -69,6 +69,7 @@ class MyApp(object):
         if not passwd:
             return utils.return_err(404, 'add_authorized_keys', 'Password No Found')
         host = get_host().get_one(name=hostname)
+        br_name='br-ext'
         task_uuid=f'00000000-0000-0000-0000-{ipv4_to_8bit_string(host.ipaddr)}'
         askpass = os.path.join(os.path.expanduser("~"), f'{task_uuid}.sh')
         result = {'copy sshkey':False, 'bridge br-ext exist':False, '/strage store pool exist':False}
@@ -77,20 +78,31 @@ class MyApp(object):
             os.chmod(askpass, 0o744)
             pubkey = utils.file_load(os.path.join(os.path.expanduser('~'), '.ssh/id_rsa.pub')).decode('utf-8')
             try:
-                logger.debug(f'Add authorized_keys {host.sshuser}@{host.ipaddr}:{host.sshport} {task_uuid}')
-                ssh_cmd=['setsid', 'ssh', '-t', '-oLogLevel=error', '-o', 'StrictHostKeyChecking=no', '-o', 'UpdateHostKeys=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'ServerAliveInterval=60', '-p', f'{host.sshport}', f'{host.sshuser}@{host.ipaddr}', 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys && sort -u ~/.ssh/authorized_keys -o ~/.ssh/authorized_keys']
-                for line in utils.ProcList().wait_proc(task_uuid, ssh_cmd, 0, False, pubkey, SSH_ASKPASS=askpass):
-                    logger.debug(line.strip())
-                result['copy sshkey'] = True
+                ssh_cmd = (
+                    f"mkdir -p ~/.ssh && chmod 700 ~/.ssh "
+                    f"&& echo '{pubkey}' >> ~/.ssh/authorized_keys "
+                    f"&& chmod 600 ~/.ssh/authorized_keys "
+                    f"&& sort -u ~/.ssh/authorized_keys -o ~/.ssh/authorized_keys "
+                    f"&& printf '\"{{copy sshkey\":%s' 'true' "
+                    f"|| printf '{{\"copy sshkey\": false'"
+                    f"; [ -f /sys/class/net/{br_name}/bridge/bridge_id ]"
+                    f"&& printf ',\"bridge {br_name} exist\":true}}' "
+                    f"|| printf ',\"bridge {br_name} exist\":false}}'"
+                )
+                cmd_str = (
+                    f"exec ssh -t -o StrictHostKeyChecking=no -o UpdateHostKeys=no -o UserKnownHostsFile=/dev/null -o ServerAliveInterval=60 "
+                    f"-p {host.sshport} {host.sshuser}@{host.ipaddr} "
+                    f"{shlex.quote(ssh_cmd)} "
+                    f"2>/dev/null"
+                )
+                cmd = ['timeout', '--preserve-status', '--verbose', f'1m', "bash", "-c", cmd_str ]
+                jstr, ret = utils.ProcList().Run(task_uuid, cmd, False, SSH_ASKPASS=askpass)
+                if ret == 0:
+                    result = json.dumps(ret)
+                else:
+                    logger.error(f'copy sshkey error {ret}: {jstr}')
             except:
-                logger.exception('copy sshkey')
-            try:
-                ssh_cmd=['setsid', 'ssh', '-t', '-oLogLevel=error', '-o', 'StrictHostKeyChecking=no', '-o', 'UpdateHostKeys=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'ServerAliveInterval=60', '-p', f'{host.sshport}', f'{host.sshuser}@{host.ipaddr}', '[ -f /sys/class/net/br-ext/bridge/bridge_id ] && { echo "br-ext ok"; exit 0; } || { echo "NO br-ext exists">&2; exit 100; }']
-                for line in utils.ProcList().wait_proc(task_uuid, ssh_cmd, 0, False, None, SSH_ASKPASS=askpass):
-                    logger.debug(line.strip())
-                result['bridge br-ext exist'] = True
-            except:
-                logger.exception('bridge br-ext exist')
+                logger.exception('copy sshkey, bridge exists')
             try:
                 with webutils.libvirt_connect(host.get('url')) as conn:
                     pool_xml='''<pool type='dir'><name>simplekvm-local</name><target><path>/storage</path></target></pool>'''

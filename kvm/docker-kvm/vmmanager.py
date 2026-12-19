@@ -78,7 +78,7 @@ class VMManager:
                     raise utils.APIException(f'vm {uuid} graphic listen "{listen}" unknown')
         logger.debug(f'{uuid}, token={token}, disp={disp}, expire={expire}, server={server}, cmd={cmd_str}')
         cmd = ['timeout', '--preserve-status', '--verbose', f'{int(expire)}m', "bash", "-c", cmd_str ]
-        utils.ProcList().Run(uuid, cmd, int(expire)*60)
+        utils.ProcList().Run(uuid, cmd, True)
         utils.file_save(os.path.join(config.TOKEN_DIR, uuid), f'{uuid}: {server}'.encode('utf-8'))
         return utils.return_ok('websockify', uuid=uuid)
 

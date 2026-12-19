@@ -52,9 +52,10 @@ done
 # apt -y install libpython3.13 # runtime embed
 # apt -y install libpython3.13-dev:amd64
 # gcc $(python3-config --includes) console.c $(python3-config --embed --libs) -o console
-log  "copy file"
 target=/home/johnyin/disk/myvm/cloud-tpl/docker-images/simplekvm
-sudo rm -fvr ${target}-amd64/docker/app
+log  "delete ${target}-amd64/docker/app"
+sudo rm -fr ${target}-amd64/docker/app
+log  "copy file"
 sudo mkdir -p ${target}-amd64/docker/app
 for fn in *.x86_64; do
     [ -f "${fn}" ] && {
@@ -62,7 +63,9 @@ for fn in *.x86_64; do
         sudo cp ${fn} ${target}-amd64/docker/app/${fn%.x86_64};
     }
 done
-sudo rm -fvr ${target}-arm64/docker/app
+log  "delete ${target}-arm64/docker/app"
+sudo rm -fr ${target}-arm64/docker/app
+log  "copy file"
 sudo mkdir -p ${target}-arm64/docker/app
 for fn in *.aarch64; do
     [ -f "${fn}" ] && {

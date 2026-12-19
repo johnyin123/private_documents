@@ -139,52 +139,49 @@ class NamedPopen(subprocess.Popen):
         super().__init__(args, *pargs, **kwargs)
 
 class ProcList:
-    def wait_proc(self, uuid:str, cmd:List, tmout:int=0, redirect:bool=True, sinput:str=None, **kwargs)-> Generator:
-        output = subprocess.STDOUT if redirect else subprocess.PIPE
-        with NamedPopen(cmd, name=f'worker-{uuid}', stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=output, text=True, env=kwargs) as proc:
-            try:
-                logger.info(f'PROC: {uuid} timeout={tmout} PID={proc.pid} {cmd} start!!!')
-                if sinput is not None:
-                    proc.stdin.write(sinput)
-                proc.stdin.close()
-                for line in proc.stdout:
-                    yield line
-                proc.wait()
-                if proc.returncode == 0:
-                    logger.info(f'PROC: {uuid} PID={proc.pid} {cmd} exit ok!!!')
-                else:
-                    msg = ''.join(proc.stderr if not redirect else [])
-                    logger.warning(f'PROC: {uuid} PID={proc.pid} {cmd} exit error!!!')
-                    raise APIException(f'PROC: {uuid} PID={proc.pid} {cmd[:2]} exit error={proc.returncode if proc.returncode > 0 else signal.Signals(-proc.returncode).name} {msg}')
-            finally:
-                proc.terminate() # Ensure termination if still running
-
-    def Run(self, uuid:str, cmd:List, tmout:int)->None:
-        process = NamedPopen(cmd,
-            name=f'worker-{uuid}',
-            env=os.environ.copy(),
+    def Run(self, uuid:str, cmd:List[str], bg:bool, **kwargs:Any) -> str:
+        env = {**os.environ, **kwargs}
+        process = NamedPopen(cmd, name=f'worker-{uuid}', env=env,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
-            start_new_session=True,  # Protects it when the Flask request/worker finishes
+            bufsize=1,  # Line-buffered output for real-time reading
+            start_new_session=True,  # Protects it when caller finishes
             close_fds=True
         )
-    
+
         # Drain output and reap the process in a background thread so:
-        # 1. Flask returns immediately without waiting
+        # 1. bg=true Flask returns immediately without waiting
         # 2. stdout buffer never fills up and hangs ssh
         # 3. No <defunct> zombie process is left behind
-        def _monitor(proc):
+        def _monitor(proc: subprocess.Popen):
             pid = process.pid
-            logger.info(f'monitor {pid} start')
+            logger.info(f'monitor PID={pid}, uuid={uuid} start')
             stdout, stderr = proc.communicate() # Reads stdout/stderr until EOF and calls proc.wait()
-            logger.debug(stdout, stderr)
-            logger.info(f'monitor {pid} exit!!')
-    
-        threading.Thread(target=_monitor, args=(process,), daemon=True).start()
-        time.sleep(0.3)  # sleep for wait process startup
-        return process.pid
+            logger.debug("%s", stdout)
+            logger.info(f'monitor PID={pid}, uuid={uuid} exit!!')
+            for t in threading.enumerate():
+                logger.debug(f'PID: {pid}, Name: {t.name}, ID: {t.ident}, Daemon: {t.daemon}')
+
+        def _output(proc: subprocess.Popen) -> Tuple[str, int]:
+            output_lines: List[str] = []
+            if proc.stdout:
+                for line in iter(proc.stdout.readline, ""):
+                    cleaned = line.rstrip("\r\n")
+                    logger.debug("[%s] output: %s", uuid, cleaned)
+                    output_lines.append(line)
+                proc.stdout.close()
+            returncode = proc.wait()  # Wait for exit code and cleanup zombie
+            return ("".join(output_lines), returncode)
+
+        logger.debug(f'[{uuid}] {cmd}')
+        if bg:
+            threading.Thread(target=_monitor, name=f'mon-{uuid}', args=(process,), daemon=True).start()
+            time.sleep(0.3)  # sleep for wait process startup
+            return ("", 0)
+        else:
+          return _output(process)
 
 def http_file_exists(url:str)->tuple[bool, int]:
     headers = { 'User-Agent': 'simplekvm gold'}
@@ -372,7 +369,7 @@ class EtcdConfig:
             logger.warning('ETCD WATCH PREFIX PROCESS EXISTS')
             return
         # cls.update_proc = multiprocessing.Process(target=cls.cfg_updater_proc, args=(update_callback,))
-        cls.update_proc = threading.Thread(target=cls.cfg_updater_proc, args=(update_callback,))
+        cls.update_proc = threading.Thread(target=cls.cfg_updater_proc, name='etcd-watcher', args=(update_callback,))
         cls.update_proc.start()
         # logger.warning(f'ETCD WATCH PREFIX PROCESS pid={cls.update_proc.pid}')
         logger.warning(f'ETCD WATCH PREFIX PROCESS tid={cls.update_proc.native_id}')
