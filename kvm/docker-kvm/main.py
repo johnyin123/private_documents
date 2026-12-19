@@ -90,7 +90,7 @@ class MyApp(object):
                     f"|| printf ',\"bridge {br_name} exist\":false}}'"
                 )
                 cmd_str = (
-                    f"exec ssh -t -o StrictHostKeyChecking=no -o UpdateHostKeys=no -o UserKnownHostsFile=/dev/null -o ServerAliveInterval=60 "
+                    f"exec ssh -t -o BatchMode=no -o StrictHostKeyChecking=no -o UpdateHostKeys=no -o UserKnownHostsFile=/dev/null -o ServerAliveInterval=60 "
                     f"-p {host.sshport} {host.sshuser}@{host.ipaddr} "
                     f"{shlex.quote(ssh_cmd)} "
                     f"2>/dev/null"
