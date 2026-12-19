@@ -83,7 +83,7 @@ class MyApp(object):
                     f"&& echo '{pubkey}' >> ~/.ssh/authorized_keys "
                     f"&& chmod 600 ~/.ssh/authorized_keys "
                     f"&& sort -u ~/.ssh/authorized_keys -o ~/.ssh/authorized_keys "
-                    f"&& printf '\"{{copy sshkey\":%s' 'true' "
+                    f"&& printf '{{\"copy sshkey\":%s' 'true' "
                     f"|| printf '{{\"copy sshkey\": false'"
                     f"; [ -f /sys/class/net/{br_name}/bridge/bridge_id ]"
                     f"&& printf ',\"bridge {br_name} exist\":true}}' "
@@ -98,7 +98,7 @@ class MyApp(object):
                 cmd = ['timeout', '--preserve-status', '--verbose', f'1m', "bash", "-c", cmd_str ]
                 jstr, ret = utils.RunProc(task_uuid, cmd, False, SSH_ASKPASS=askpass)
                 if ret == 0:
-                    result = json.dumps(ret)
+                    result = json.loads(jstr)
                 else:
                     logger.error(f'copy sshkey error {ret}: {jstr}')
             except:
