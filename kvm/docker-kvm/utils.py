@@ -426,12 +426,12 @@ def conf_restore_tgz(file_obj:io.BytesIO)->tuple[int, int, list]:
                             apply += 1
                             if member.name == "clientkey.pem":
                                 cmd = ("openssl", "rsa", "-in", os.path.join(home_dir, '.pki/libvirt', member.name), "-pubout", "-out", os.path.join(home_dir, 'pubkey.pem'))
-                                try:
-                                    msg = subprocess.check_output(cmd, text=True, stderr=subprocess.STDOUT)
+                                msg, ret = RunProc('gen-jwt-pubkey', cmd, False)
+                                if ret == 0:
                                     logger.info(f'gen jwt pubkey.pem {msg}')
-                                except Exception as e:
+                                else:
                                     apply -= 1
-                                    logger.error(f"gen jwt pubkey.pem {str(e)}")
+                                    logger.error(f"gen jwt pubkey.pem {msg}")
                     else:
                         skip.append(member.name)
     except tarfile.ReadError as e:
