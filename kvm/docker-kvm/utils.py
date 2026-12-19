@@ -138,50 +138,49 @@ class NamedPopen(subprocess.Popen):
             args = [name] + list(args[1:])
         super().__init__(args, *pargs, **kwargs)
 
-class ProcList:
-    def Run(self, uuid:str, cmd:List[str], bg:bool, **kwargs:Any) -> str:
-        env = {**os.environ, **kwargs}
-        process = NamedPopen(cmd, name=f'worker-{uuid}', env=env,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            bufsize=1,  # Line-buffered output for real-time reading
-            start_new_session=True,  # Protects it when caller finishes
-            close_fds=True
-        )
+def RunProc(uuid:str, cmd:List[str], bg:bool, **kwargs:Any) -> str:
+    env = {**os.environ, **kwargs}
+    process = NamedPopen(cmd, name=f'worker-{uuid}', env=env,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,  # Line-buffered output for real-time reading
+        start_new_session=True,  # Protects it when caller finishes
+        close_fds=True
+    )
 
-        # Drain output and reap the process in a background thread so:
-        # 1. bg=true Flask returns immediately without waiting
-        # 2. stdout buffer never fills up and hangs ssh
-        # 3. No <defunct> zombie process is left behind
-        def _monitor(proc: subprocess.Popen):
-            pid = process.pid
-            logger.info(f'monitor PID={pid}, uuid={uuid} start')
-            stdout, stderr = proc.communicate() # Reads stdout/stderr until EOF and calls proc.wait()
-            logger.debug("%s", stdout)
-            logger.info(f'monitor PID={pid}, uuid={uuid} exit!!')
-            for t in threading.enumerate():
-                logger.debug(f'PID: {pid}, Name: {t.name}, ID: {t.ident}, Daemon: {t.daemon}')
+    # Drain output and reap the process in a background thread so:
+    # 1. bg=true Flask returns immediately without waiting
+    # 2. stdout buffer never fills up and hangs ssh
+    # 3. No <defunct> zombie process is left behind
+    def _monitor(proc: subprocess.Popen):
+        pid = process.pid
+        logger.info(f'monitor PID={pid}, uuid={uuid} start')
+        stdout, stderr = proc.communicate() # Reads stdout/stderr until EOF and calls proc.wait()
+        logger.debug("%s", stdout)
+        logger.info(f'monitor PID={pid}, uuid={uuid} exit!!')
+        for t in threading.enumerate():
+            logger.debug(f'PID: {pid}, Name: {t.name}, ID: {t.ident}, Daemon: {t.daemon}')
 
-        def _output(proc: subprocess.Popen) -> Tuple[str, int]:
-            output_lines: List[str] = []
-            if proc.stdout:
-                for line in iter(proc.stdout.readline, ""):
-                    cleaned = line.rstrip("\r\n")
-                    logger.debug("[%s] output: %s", uuid, cleaned)
-                    output_lines.append(line)
-                proc.stdout.close()
-            returncode = proc.wait()  # Wait for exit code and cleanup zombie
-            return ("".join(output_lines), returncode)
+    def _output(proc: subprocess.Popen) -> Tuple[str, int]:
+        output_lines: List[str] = []
+        if proc.stdout:
+            for line in iter(proc.stdout.readline, ""):
+                cleaned = line.rstrip("\r\n")
+                logger.debug("[%s] output: %s", uuid, cleaned)
+                output_lines.append(line)
+            proc.stdout.close()
+        returncode = proc.wait()  # Wait for exit code and cleanup zombie
+        return ("".join(output_lines), returncode)
 
-        logger.debug(f'[{uuid}] {cmd}')
-        if bg:
-            threading.Thread(target=_monitor, name=f'mon-{uuid}', args=(process,), daemon=True).start()
-            time.sleep(0.3)  # sleep for wait process startup
-            return ("", 0)
-        else:
-          return _output(process)
+    logger.debug(f'[{uuid}] {cmd}')
+    if bg:
+        threading.Thread(target=_monitor, name=f'mon-{uuid}', args=(process,), daemon=True).start()
+        time.sleep(0.3)  # sleep for wait process startup
+        return ("", 0)
+    else:
+      return _output(process)
 
 def http_file_exists(url:str)->tuple[bool, int]:
     headers = { 'User-Agent': 'simplekvm gold'}

@@ -96,7 +96,7 @@ class MyApp(object):
                     f"2>/dev/null"
                 )
                 cmd = ['timeout', '--preserve-status', '--verbose', f'1m', "bash", "-c", cmd_str ]
-                jstr, ret = utils.ProcList().Run(task_uuid, cmd, False, SSH_ASKPASS=askpass)
+                jstr, ret = utils.RunProc(task_uuid, cmd, False, SSH_ASKPASS=askpass)
                 if ret == 0:
                     result = json.dumps(ret)
                 else:
