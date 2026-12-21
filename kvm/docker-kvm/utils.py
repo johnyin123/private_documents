@@ -139,6 +139,7 @@ class NamedPopen(subprocess.Popen):
         super().__init__(args, *pargs, **kwargs)
 
 def RunProc(uuid:str, cmd:List[str], bg:bool, **kwargs:Any) -> Tuple[str, int]:
+    logger.info("[%s] cmd=%s kwargs=%s", uuid, cmd, kwargs)
     env = {**os.environ, **kwargs}
     process = NamedPopen(cmd, name=f'worker-{uuid}', env=env,
         stdin=subprocess.PIPE,
@@ -174,7 +175,6 @@ def RunProc(uuid:str, cmd:List[str], bg:bool, **kwargs:Any) -> Tuple[str, int]:
         returncode = proc.wait()  # Wait for exit code and cleanup zombie
         return ("".join(output_lines), returncode)
 
-    logger.debug(f'[{uuid}] {cmd}')
     if bg:
         threading.Thread(target=_monitor, name=f'mon-{uuid}', args=(process,), daemon=True).start()
         time.sleep(0.3)  # sleep for wait process startup
