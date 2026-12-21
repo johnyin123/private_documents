@@ -42,4 +42,4 @@ all: $(LIBS)
 
 clean:
 	$(call msg,CLEAN)
-	-$(Q)$(RM) $(patsubst %.py, %.so.$(ARCH), $(SRCS))
+	-$(Q)$(RM) $(patsubst %.py, %.so.$(ARCH), $(SRCS)) $(patsubst %.py, %.c, $(SRCS))
