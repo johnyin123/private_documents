@@ -13,6 +13,7 @@ C_APP_DIR=(api_auth console websockify proc_job)
 for app in ${C_APP_DIR[@]}; do
     [ -d "${SRC_DIR}/${app}" ] || { log  "ERROR: '${app}' not found in '${SRC_DIR}'"; exit 1; }
     for fn in "${SRC_DIR}/${app}"/*.c "${SRC_DIR}/${app}"/*.h "${SRC_DIR}/${app}"/make*; do
+        [ -f "$fn" ] || continue
         [ -h "${CURR_DIR}/${fn##*/}" ] || { ln -s ${fn}; }
         log  "OK: found ${app}: ${fn##*/}"
     done
