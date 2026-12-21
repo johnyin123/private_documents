@@ -9,6 +9,7 @@ CURR_DIR="$(pwd)"
 WEB_APP=(config database main meta template utils vmmanager vm_attach vm_create webutils)
 C_APP_DIR=(api_auth console websockify proc_job)
 [ -e "Makefile" ] || { log  "ERROR: 'Makefile' not found in '${CURR_DIR}'"; exit 1; }
+[ -e "python.make" ] || { log  "ERROR: 'python.make' not found in '${CURR_DIR}'"; exit 1; }
 [ -e "flask_app.py" ] || { log  "ERROR: 'flask_app.py' not found in '${CURR_DIR}'"; exit 1; }
 for app in ${C_APP_DIR[@]}; do
     [ -d "${SRC_DIR}/${app}" ] || { log  "ERROR: '${app}' not found in '${SRC_DIR}'"; exit 1; }
@@ -19,36 +20,21 @@ for app in ${C_APP_DIR[@]}; do
     done
 done
 for fn in make.*; do
-    make -f Makefile INCFILE=${fn} clean
-    make -f Makefile INCFILE=${fn}
+    make -j$(nproc) -f Makefile INCFILE=${fn} clean
+    make -j$(nproc) -f Makefile INCFILE=${fn}
 done
-make clean
-
-fn=flask_app
-log  "OK: build ${fn}"
-cython -X language_level=3 ${fn}.py -o ${fn}.c
-gcc -pipe -fPIC -shared `python3-config --cflags --ldflags` ${fn}.c -o ${fn}.so.x86_64
-strip ${fn}.so.x86_64
-chmod 644 ${fn}.so.x86_64
-aarch64-linux-gnu-gcc -pipe -fPIC -shared `aarch64-linux-gnu-python3-config --cflags --ldflags` ${fn}.c -o ${fn}.so.aarch64
-aarch64-linux-gnu-strip ${fn}.so.aarch64
-chmod 644 ${fn}.so.aarch64
-rm -f ${fn}.c
+make -j$(nproc) clean
 
 for fn in ${WEB_APP[@]}; do
     [ -e "${SRC_DIR}/${fn}.py" ] || { log  "ERROR: '${fn}' not found in '${SRC_DIR}'"; exit 1; }
     [ -h "${CURR_DIR}/${fn}.py" ] || { ln -s ${SRC_DIR}/${fn}.py; }
-    log  "OK: build ${fn}"
-    cython -X language_level=3 ${fn}.py -o ${fn}.c
-    gcc -pipe -fPIC -shared `python3-config --cflags --ldflags` ${fn}.c -o ${fn}.so.x86_64
-    strip ${fn}.so.x86_64
-    chmod 644 ${fn}.so.x86_64
-    aarch64-linux-gnu-gcc -pipe -fPIC -shared `aarch64-linux-gnu-python3-config --cflags --ldflags` ${fn}.c -o ${fn}.so.aarch64
-    aarch64-linux-gnu-strip ${fn}.so.aarch64
-    chmod 644 ${fn}.so.aarch64
-    rm -f ${fn}.c
 done
-
+log  "OK: build webapp x86"
+make -j$(nproc) -f python.make clean
+make -j$(nproc) -f python.make
+log  "OK: build webapp arm"
+make -j$(nproc) -f python.make CROSS_COMPILE=aarch64-linux-gnu- clean
+make -j$(nproc) -f python.make CROSS_COMPILE=aarch64-linux-gnu-
 # cython -X language_level=3 --embed console.py -o console.c
 # apt -y install libpython3.13 # runtime embed
 # apt -y install libpython3.13-dev:amd64
