@@ -52,7 +52,7 @@ class VMManager:
         if disp not in config.URI_MAP:
             return utils.return_err(400, 'display', 'not allow')
         XMLDesc_Secure = None
-        cmd_str = '{os.path.abspath(os.path.dirname(__file__))}/console {host.get("url")} {uuid}'
+        cmd_str = f'{os.path.abspath(os.path.dirname(__file__))}/console {host.get("url")} {uuid}'
         server = f'/tmp/.display.{uuid}'
         if os.path.exists(server):
             os.remove(server)
@@ -68,10 +68,10 @@ class VMManager:
                 port = item.getAttribute('port')
                 if listen == '127.0.0.1' or listen == 'localhost':
                     # socat UNIX-LISTEN:/tmp/.display.{uuid},unlink-early,reuseaddr,fork EXEC:"ssh user@host socat STDIO TCP:127.0.0.1:9999"
-                    cmd_str = 'ssh -p {host.get("sshport")} -N -O forward -o ExitOnForwardFailure=yes -o StreamLocalBindUnlink=yes -L /tmp/.display.{uuid}:{listen}:{port} {host.get("sshuser")}@{host.get("ipaddr")}'
+                    cmd_str = f'ssh -p {host.get("sshport")} -N -O forward -o ExitOnForwardFailure=yes -o StreamLocalBindUnlink=yes -L /tmp/.display.{uuid}:{listen}:{port} {host.get("sshuser")}@{host.get("ipaddr")}'
                     if disp == 'vnc':
                         # first cancel forward that existing master
-                        cmd_str = 'ssh -p {host.get("sshport")} -N -O cancel -o StreamLocalBindUnlink=yes -L /tmp/.display.{uuid}:{listen}:{port} {host.get("sshuser")}@{host.get("ipaddr")} || true && ' + cmd_str;
+                        cmd_str = f'ssh -p {host.get("sshport")} -N -O cancel -o StreamLocalBindUnlink=yes -L /tmp/.display.{uuid}:{listen}:{port} {host.get("sshuser")}@{host.get("ipaddr")} || true && ' + cmd_str;
                 elif listen == '0.0.0.0':
                     server = f'{host.get("ipaddr")}:{port}'
                 else:
