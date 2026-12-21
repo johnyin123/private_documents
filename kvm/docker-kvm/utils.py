@@ -138,7 +138,7 @@ class NamedPopen(subprocess.Popen):
             args = [name] + list(args[1:])
         super().__init__(args, *pargs, **kwargs)
 
-def RunProc(uuid:str, cmd:List[str], bg:bool, **kwargs:Any) -> str:
+def RunProc(uuid:str, cmd:List[str], bg:bool, **kwargs:Any) -> Tuple[str, int]:
     env = {**os.environ, **kwargs}
     process = NamedPopen(cmd, name=f'worker-{uuid}', env=env,
         stdin=subprocess.PIPE,
@@ -425,7 +425,7 @@ def conf_restore_tgz(file_obj:io.BytesIO)->tuple[int, int, list]:
                             file_save(os.path.join(home_dir, '.pki/libvirt', member.name), f.read())
                             apply += 1
                             if member.name == "clientkey.pem":
-                                cmd_str = f'openssl rsa -in {os.path.join(home_dir, ".pki/libvirt", member.name)}, -pubout -out {os.path.join(home_dir, "pubkey.pem")}'
+                                cmd_str = f'openssl rsa -in {os.path.join(home_dir, ".pki/libvirt", member.name)} -pubout -out {os.path.join(home_dir, "pubkey.pem")}'
                                 cmd = ['timeout', '--preserve-status', '--verbose', f'1m', "bash", "-c", cmd_str ]
                                 msg, ret = RunProc('gen-jwt-pubkey', cmd, False)
                                 if ret == 0:
