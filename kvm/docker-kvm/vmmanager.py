@@ -52,7 +52,7 @@ class VMManager:
         if disp not in config.URI_MAP:
             return utils.return_err(400, 'display', 'not allow')
         XMLDesc_Secure = None
-        cmd_str = f'{os.path.abspath(os.path.dirname(__file__))}/console {host.get("url")} {uuid}'
+        cmd_str = f'{os.path.abspath(os.path.dirname(__file__))}/console {shlex.quote(host.get("url"))} {shlex.quote(uuid)}'
         server = f'/tmp/.display.{uuid}'
         if os.path.exists(server):
             os.remove(server)

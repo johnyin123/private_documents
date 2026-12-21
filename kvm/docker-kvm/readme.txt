@@ -380,35 +380,3 @@ https://IP:PORT/uuid/meta-data
 https://IP:PORT/uuid/user-data
 https://IP:PORT/uuid/vendor-data
 https://IP:PORT/uuid/network-config
-
-# ssh mux:
-1. libvirt Passes -o BatchMode=yes and Custom Flags
-
-When libvirt spawns ssh, it injects several hardcoded -o options before reading your config file. Additionally, if your URI specifies no_verify=1 (e.g., qemu+ssh://user@host/system?no_verify=1), libvirt sets StrictHostKeyChecking=no and UserKnownHostsFile=/dev/null on the command line, which works fine, unless your Host block in ~/.ssh/config does not match the exact hostname in your URI.
-• Fix: Ensure the Host pattern in ~/.ssh/config matches the exact IP or hostname used in your qemu+ssh:// URI (or put your multiplexing directives under Host * at the bottom of ~/.ssh/config).
-
-2. HOME Environment Variable Missing (Daemons / Services)
-
-If your code runs under systemd, cron, docker, or sudo, the HOME environment variable may be unset or pointing to /root, causing ssh to fail to expand ~ in ~/.ssh/%r@%h:%p and skip reading ~/.ssh/config.
-• Fix: Use an explicit absolute path in ~/.ssh/config and ensure the file is owned by the user running the process:ini
-Host *
-    StrictHostKeyChecking no
-    UserKnownHostsFile /dev/null
-    ControlMaster auto
-    ControlPath /tmp/ssh-mux-%r@%h:%p
-    ControlPersist 600
-Use code with caution.
-
-3. Socket Path Length Limit (108 Bytes)
-
-On Linux, Unix domain sockets fail silently if the expanded path of %r@%h:%p exceeds 108 characters (common with long hostnames or IPv6 addresses).
-• Fix: Replace %r@%h:%p with %C (a fixed-length SHA1 hash of %l%h%p%r):ini
-ControlPath ~/.ssh/cm-%C
-Use code with caution.
-
-4. Force Multiplexing Directly via the libvirt URI
-
-If libvirt still ignores ~/.ssh/config (for instance, if a custom SSH wrapper or environment blocks user configs), you can force the exact socket path directly in your connection URI using the socket or command query parameters, or by setting SSH_AUTH_SOCK / wrapper scripts—though libvirt's command= parameter lets you pass -o flags directly:
-text
-qemu+ssh://user@host/system?command=ssh%20-o%20ControlMaster=auto%20-o%20ControlPath=/tmp/ssh-%25C%20-o%20ControlPersist=600
-
