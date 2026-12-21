@@ -156,6 +156,26 @@ static inline bool read_all_str(int fd, char *buf, size_t len, size_t *total) {
     if (total) { *total = bytes_read; }
     return true;
 }
+#include <unistd.h>
+#include <stdlib.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+int make_daemon() {
+    pid_t pid = fork();
+    if (pid < 0) { return -1; }
+    if (pid > 0) { exit(0); } // Parent exits
+    if (setsid() < 0) { return -1; } // Detach from terminal
+    umask(0);
+    if (chdir("/") < 0) { return -1; }
+    int fd = open("/dev/null", O_RDWR);
+    if (fd < 0) return -1;
+    dup2(fd, STDIN_FILENO);
+    dup2(fd, STDOUT_FILENO);
+    dup2(fd, STDERR_FILENO);
+    if (fd > STDERR_FILENO) { close(fd); }
+    return 0;
+}
+
 #ifdef __cplusplus
 }
 #endif
