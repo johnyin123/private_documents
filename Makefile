@@ -33,12 +33,17 @@ GIT_COMMIT  := $(shell git rev-parse --verify HEAD 2>/dev/null || echo "Not a gi
 GIT_DATE    := $(firstword $(shell git --no-pager show --date=iso-strict --format="%ad" --name-only 2>/dev/null || echo "1970-01-01T00:00:00+08:00"))
 BUILD_DATE  := $(shell date --iso=seconds)
 CC          := $(CROSS_COMPILE)gcc
+ARCH        := $(firstword $(subst -, ,$(shell $(CC) -dumpmachine)))
 C_STANDARD  ?= -std=c99
 CC_STANDARD ?= -std=c++20
 STRIP       := $(CROSS_COMPILE)strip
 RM          := rm -f
 DEBUG_FLAG  += -Wall -Wextra
 EXE         ?= indb
+
+ifeq ($(ARCH),arm64)
+	ARCH := aarch64
+endif
 
 ifneq (,$(wildcard ./config.h))
 	CFLAGS += -DHAVE_CONFIG_H
@@ -83,7 +88,7 @@ OBJ   += $(foreach file, $(SRCPP), $(file:%.cpp=%.o))
 .PHONY : all
 all: $(EXE)
 	$(STRIP_CMD)
-	@printf "\033[1;33m  BUILD $(EXE) SUCCESS\n\033[m"
+	@printf "\033[1;33m $(ARCH) BUILD $(EXE) SUCCESS\n\033[m"
 
 $(EXE): $(OBJ)
 	$(Q)$(CC) $(OBJ) $(DEBUG_FLAG) $(LIB_PATH) -o $@ $(LIBFLAGS) $(LDFLAGS)
