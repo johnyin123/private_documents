@@ -2,3 +2,5 @@
 sudo setcap CAP_NET_BIND_SERVICE=+eip /home/johnyin/nginx
 -r清除附加权限： setcap -r nginx
 
+Need check:
+net.ipv4.ip_unprivileged_port_start = 1024

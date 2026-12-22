@@ -474,12 +474,12 @@ logfile_maxbytes=0
 pidfile=/var/run/supervisord.pid
 
 [program:nginx]
-command=/bin/bash -c "rm -f /tmp/authsrv.sock && exec /usr/sbin/nginx -g 'daemon off;'"
+command=/bin/bash -c "rm -f /tmp/authsrv.sock && exec /usr/sbin/nginx -e ${USER_HOME}/error.log -g 'daemon off;'"
 autostart=true
 autorestart=true
 startretries=10
 startsecs=1
-user=root
+user=${username}
 stdout_logfile=/dev/stdout
 stderr_logfile=/dev/stderr
 stdout_logfile_maxbytes=0
@@ -513,13 +513,13 @@ stdout_logfile_maxbytes=0
 stderr_logfile_maxbytes=0
 
 [program:proc_job]
-umask=0022
+umask=077
 environment=HOME="${USER_HOME}",JOB_DIR="${JOB_DIR}"
 command=/app/proc_job --sock /tmp/proc_job.sock
 autostart=true
 autorestart=true
 startretries=5
-user=simplekvm
+user=${username}
 stdout_logfile=/dev/stdout
 stderr_logfile=/dev/stdout
 stdout_logfile_maxbytes=0
@@ -606,8 +606,29 @@ EODOC
     sed -i -e "s/worker_rlimit_nofile\s\s*[^;]*;/worker_rlimit_nofile 10240;/g" \
            -e "s/worker_connections\s\s*[^;]*;/worker_connections 4096;/g" \
            -e "s/worker_processes\s\s*[^;]*;/worker_processes 2;/g" \
-           -e "s/^user\s\s*[^;]*;/user ${username} ${username};/g" \
+           -e "s/pid\s\s*[^;]*;/pid \/tmp\/nginx.pid;/g" \
+           -e "/^user\s\s*[^;]*;/d" \
            ${target}/nginx/nginx.conf
+    echo "" > ${target}/nginx/stream-conf.d/streamlog.conf
+    cat <<'EOF'>${target}/nginx/http-conf.d/httplog.conf
+map $http_x_request_id $requestid {
+    default $http_x_request_id;
+    ""      $request_id;
+}
+proxy_set_header X-Request-ID $requestid;
+proxy_hide_header X-Request-ID;
+add_header X-Request-ID $requestid always;
+
+log_format main '$hostname $scheme $http_host $server_port "$upstream_addr" '
+    '[$request_time|"$upstream_response_time"|"$upstream_status"] "$requestid" '
+    '$remote_addr - $remote_user [$time_iso8601] "$request" '
+    '$status $request_length $bytes_sent "$http_referer" '
+    '"$http_user_agent" "$http_x_forwarded_for" "$upstream_cache_status" $gzip_ratio $brotli_ratio';
+EOF
+    cat <<EOF>>${target}/nginx/http-conf.d/httplog.conf
+access_log ${USER_HOME}/access.log main;
+error_log ${USER_HOME}/error.log warn;
+EOF
     mkdir -p ${type}-${arch}/docker/app && {
         rm -fvr ${type}-${arch}/docker/app/novnc ${type}-${arch}/docker/app/spice ${type}-${arch}/docker/app/term ${type}-${arch}/docker/app/ui
         tar -C ${type}-${arch}/docker/app --exclude=include --no-same-owner -xf ${SOURCE_DIR}/novnc.tgz
