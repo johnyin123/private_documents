@@ -142,8 +142,16 @@ static int ctx_init(struct console_ctx *ctx, const char *uri, const char *uuid) 
         return -1;
     }
     STR_CPY(ctx->uuid, sizeof(ctx->uuid), uuid);
-    if (snprintf(ctx->socket_path, sizeof(ctx->socket_path), "/tmp/.display.%s", uuid) >= (int)sizeof(ctx->socket_path)) {
+    if (snprintf(ctx->socket_path, sizeof(ctx->socket_path), "/tmp/console.display.%s", uuid) >= (int)sizeof(ctx->socket_path)) {
         log_error("Socket path too long");
+        return -1;
+    }
+    if ((ctx->srv_fd = create_unix_server(ctx->socket_path, 0600, 8)) < 0) {
+        log_error("Cannot create UNIX socket %s: %s", ctx->socket_path, strerror(errno));
+        return -1;
+    }
+    if (stat(ctx->socket_path, &ctx->srv_stat) < 0) {
+        log_error("stat %s: %s", ctx->socket_path, strerror(errno));
         return -1;
     }
     if ((ctx->virt_conn = virConnectOpen(uri)) == NULL) {
@@ -156,14 +164,6 @@ static int ctx_init(struct console_ctx *ctx, const char *uri, const char *uuid) 
     }
     if (wait_for_guest(ctx) < 0) {
         log_error("VM is not running");
-        return -1;
-    }
-    if ((ctx->srv_fd = create_unix_server(ctx->socket_path, 0600, 8)) < 0) {
-        log_error("Cannot create UNIX socket %s: %s", ctx->socket_path, strerror(errno));
-        return -1;
-    }
-    if (stat(ctx->socket_path, &ctx->srv_stat) < 0) {
-        log_error("stat %s: %s", ctx->socket_path, strerror(errno));
         return -1;
     }
     log_info("Socket server created: %s", ctx->socket_path);

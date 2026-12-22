@@ -1,3 +1,4 @@
+strace -f -e trace=unlink,unlinkat -p pid
 cd dir && tar c * | gzip > ../restore.tgz
 jq,socat,qemu-img(qemu-block-extra),ssh(libvirt open),supervisorctl,openssl
 
@@ -380,3 +381,5 @@ https://IP:PORT/uuid/meta-data
 https://IP:PORT/uuid/user-data
 https://IP:PORT/uuid/vendor-data
 https://IP:PORT/uuid/network-config
+
+qemu+libssh2://root@192.168.169.1:60022/system?keyfile=/home/simplekvm/.ssh/id_rsa&known_hosts_verify=ignore
