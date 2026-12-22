@@ -50,7 +50,7 @@ APT="apt -y ${PROXY:+--option Acquire::http::Proxy=\"${PROXY}\" }--no-install-re
 \${APT} update
 \${APT} install wget jq openssh-client socat qemu-utils qemu-block-extra openssl 
 \${APT} install libwebsockets19t64
-\${APT} install libjansson4 libjwt2 libldap2 # for nginx
+# \${APT} install libjansson4 libjwt2 libldap2 # for nginx
 # \${APT} install libpython3.13 # for console python3-jwt python3-ldap3
 \${APT} install python3 supervisor # websockify
 \${APT} install gunicorn python3-flask python3-libvirt
@@ -542,7 +542,7 @@ EODOC
 
     mkdir -p ${type}-${arch}/docker/ && cat <<EODOC >${type}-${arch}/docker/entrypoint.sh
 #!/bin/bash
-source /env 2>/dev/null || true
+source ${USER_HOME}/env 2>/dev/null || true
 file_exists() { [ -e "\$1" ]; }
 mkdir -p $(dirname "${ALL_PRIKEY}") ${USER_HOME}/golds
 file_exists "${ALL_PRIKEY}" || openssl req -quiet -x509 -newkey rsa:2048 -keyout ${ALL_PRIKEY} -out ${ALL_PUBKEY} -sha256 -days 3650 -nodes -subj "/C=CN/L=LN/O=mycompany/CN=SimpleKVM"

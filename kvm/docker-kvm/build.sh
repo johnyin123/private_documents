@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -o nounset -o pipefail -o errexit
+readonly DIRNAME="$(readlink -f "$(dirname "$0")")"
 source venv-full/bin/activate &>/dev/null || true
 # # apt -y install cython3 gcc-aarch64-linux-gnu gcc-14-aarch64-linux-gnu
 # apt -y install libpython3-dev:arm64 libvirt-dev:arm64 libwebsockets-dev:arm64
@@ -39,25 +40,24 @@ make -j$(nproc) -f python.make CROSS_COMPILE=aarch64-linux-gnu-
 # apt -y install libpython3.13 # runtime embed
 # apt -y install libpython3.13-dev:amd64
 # gcc $(python3-config --includes) console.c $(python3-config --embed --libs) -o console
-target=/home/johnyin/disk/myvm/cloud-tpl/docker-images/simplekvm
-log  "delete ${target}-amd64/docker/app"
-sudo rm -fr ${target}-amd64/docker/app
+target=${DIRNAME}/app-amd64
+log  "delete ${target}"
+rm -fr ${target} && mkdir -p ${target}
 log  "copy file"
-sudo mkdir -p ${target}-amd64/docker/app
 for fn in *.x86_64; do
     [ -f "${fn}" ] && {
         log  "OK: x86_64 copy ${fn%.x86_64}";
-        sudo cp ${fn} ${target}-amd64/docker/app/${fn%.x86_64};
+        mv ${fn} ${target}/${fn%.x86_64};
     }
 done
-log  "delete ${target}-arm64/docker/app"
-sudo rm -fr ${target}-arm64/docker/app
+target=${DIRNAME}/app-arm64
+log  "delete ${target}"
+rm -fr ${target} && mkdir -p ${target}
 log  "copy file"
-sudo mkdir -p ${target}-arm64/docker/app
 for fn in *.aarch64; do
     [ -f "${fn}" ] && {
         log  "OK: aarch64 copy ${fn%.aarch64}";
-        sudo cp ${fn} ${target}-arm64/docker/app/${fn%.aarch64};
+        mv ${fn} ${target}/${fn%.aarch64};
     }
 done
 log  "ALL DONE"
