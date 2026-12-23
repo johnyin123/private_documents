@@ -275,8 +275,8 @@ int main(int argc, char **argv) {
     signal(SIGINT, signal_handler);
     signal(SIGTERM, signal_handler);
     signal(SIGPIPE, SIG_IGN);
-    if (virInitialize() < 0) {
-        log_error("libvirt initialization failed");
+    if (setup_max_runtime(900, signal_handler) < 0 || virInitialize() < 0) {
+        log_error("Initialization failed");
         return EXIT_FAILURE;
     }
     /* Must be called BEFORE virConnectOpen() to enable virStreamEventAddCallback */

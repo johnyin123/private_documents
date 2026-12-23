@@ -175,7 +175,22 @@ int make_daemon() {
     if (fd > STDERR_FILENO) { close(fd); }
     return 0;
 }
-
+#include <signal.h>
+#include <time.h>
+typedef void (*sigfunc_t)(int signo);
+static inline int setup_max_runtime(time_t seconds, sigfunc_t func) {
+    struct sigaction sa = { .sa_handler = func, };
+    sigemptyset(&sa.sa_mask);
+    if (sigaction(SIGALRM, &sa, NULL) == -1) { return -1; }
+    struct sigevent sev = { .sigev_notify = SIGEV_SIGNAL, .sigev_signo = SIGALRM, };
+    timer_t timerid;
+    if (timer_create(CLOCK_MONOTONIC, &sev, &timerid) == -1) { return -1; }
+    struct itimerspec its = {0};
+    its.it_value.tv_sec = seconds;
+    // it_interval remains 0 for a one-shot timer
+    if (timer_settime(timerid, 0, &its, NULL) == -1) { return -1; }
+    return 0;
+}
 #ifdef __cplusplus
 }
 #endif
