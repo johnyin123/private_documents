@@ -11,7 +11,6 @@
 #ifndef UNIX_PATH_MAX
 #define UNIX_PATH_MAX  108
 #endif
-static volatile sig_atomic_t g_running = 1;
 struct console_ctx {
     virConnectPtr virt_conn;
     virDomainPtr domain;
@@ -29,7 +28,7 @@ static bool guest_is_running(struct console_ctx *ctx) {
     return state == VIR_DOMAIN_RUNNING || state == VIR_DOMAIN_PAUSED;
 }
 static int wait_for_guest(struct console_ctx *ctx) {
-    for (int i = 0; i < VM_WAIT_SEC && g_running; i++) {
+    for (int i = 0; i < VM_WAIT_SEC && !g_env.exiting; i++) {
         if (guest_is_running(ctx)) { return 0; }
         log_info("Waiting for VM %s ...", ctx->uuid);
         sleep(1);
@@ -230,7 +229,7 @@ static int console_session(struct console_ctx *ctx) {
     }
     timer_id = virEventAddTimeout(1000, guest_check_timer_cb, ctx, NULL);
     ctx->session_active = true;
-    while (g_running && ctx->session_active) {
+    while (!g_env.exiting && ctx->session_active) {
         if (virEventRunDefaultImpl() < 0) {
             log_error("Event loop failed: %s", virGetLastErrorMessage());
             break;
@@ -262,7 +261,7 @@ cleanup:
 }
 static void signal_handler(int signo) {
     (void)signo;
-    g_running = 0;
+    g_env.exiting = 1;
 }
 int main(int argc, char **argv) {
     const char *e_val = getenv("TRACE");
@@ -275,7 +274,7 @@ int main(int argc, char **argv) {
     signal(SIGINT, signal_handler);
     signal(SIGTERM, signal_handler);
     signal(SIGPIPE, SIG_IGN);
-    if (setup_max_runtime(900, signal_handler) < 0 || virInitialize() < 0) {
+    if (setup_max_runtime(g_env.expire_sec, signal_handler) < 0 || virInitialize() < 0) {
         log_error("Initialization failed");
         return EXIT_FAILURE;
     }
