@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -o nounset -o pipefail -o errexit
 readonly DIRNAME="$(readlink -f "$(dirname "$0")")"
-VERSION+=("c5a1ca01[2026-07-30T13:43:40+08:00]:build_deps.sh")
+VERSION+=("a3fbb491[2026-12-12T08:40:33+08:00]:build_deps.sh")
 log() { echo "$(tput setaf 141)$*$(tput sgr0)" >&2; }
 
 MYCROSS=${MYCROSS:-}  # x86_64-w64-mingw32 / i686-w64-mingw32 / aarch64-linux-gnu
@@ -348,6 +348,19 @@ log "Building ${CC:-} ${SRC_DIR} ....................................."
     --prefix=${MYLIB_DEPS} \
     --disable-shared && make -j "$(nproc)" libsqlite3.a sqlite3.pc \
     && make -j "$(nproc)" install-headers install-pc install-lib) && { log "OK build ${SRC_DIR}"; } || { log "error build ${SRC_DIR}"; }
+
+SRC_DIR=libwebsockets
+log "Building ${CC:-} ${SRC_DIR} ....................................."
+([ -d "${SRC_DIR}" ] && cd "${SRC_DIR}" && { log "clean ${SRC_DIR}...."; rm -fr build; } && \
+    [ "${MYCROSS:-}" == "aarch64-linux-gnu" ] && MYCROSS_MAKE=1; \
+mkdir build && cd build && cmake ${MYCROSS_MAKE:+-DCMAKE_TOOLCHAIN_FILE=../contrib/cross-aarch64.cmake} \
+        -DCMAKE_INSTALL_PREFIX=${MYLIB_DEPS} \
+        -DLWS_WITH_STATIC=on \
+        -DLWS_WITH_SHARED=off \
+        -DLWS_WITHOUT_TESTAPPS=ON \
+        -DLWS_UNIX_SOCK=on \
+        -DLWS_STATIC_PIC=on \
+        -DLWS_WITH_SSL=off .. && make && make install) && { log "OK build ${SRC_DIR}"; } || { log "error build ${SRC_DIR}"; }
 
 log "Building ${CC:-} COMPLETE"
 
