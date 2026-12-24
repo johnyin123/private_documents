@@ -446,15 +446,6 @@ location / {
 }
 EODOC
 : <<EOF
-[unix_http_server]
-file=/var/run/supervisor.sock   ; path to your socket file
-chmod=0700
-chown=${username}:${username}
-[rpcinterface:supervisor]
-supervisor.rpcinterface_factory = supervisor.rpcinterface:make_main_rpcinterface
-[supervisorctl]
-serverurl=unix:///var/run/supervisor.sock ; must match the [unix_http_server] file path
-
 # command=websockify --token-plugin TokenFile --token-source ${TOKEN_DIR} --unix-listen=/tmp/websockify.sock
 # # start process by condition
 [program:my_worker]
@@ -472,6 +463,15 @@ environment=PATH="${VENV:+${VENV}/bin:}%(ENV_PATH)s"
 logfile=/dev/stdout
 logfile_maxbytes=0
 pidfile=/var/run/supervisord.pid
+
+[unix_http_server]
+file=/var/run/supervisor.sock
+chmod=0700
+chown=${username}:${username}
+[rpcinterface:supervisor]
+supervisor.rpcinterface_factory = supervisor.rpcinterface:make_main_rpcinterface
+[supervisorctl]
+serverurl=unix:///var/run/supervisor.sock
 
 [program:nginx]
 command=/bin/bash -c "rm -f /tmp/authsrv.sock && exec /usr/sbin/nginx -e ${USER_HOME}/error.log -g 'daemon off;'"
