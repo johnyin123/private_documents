@@ -5,5 +5,5 @@ CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-l
 LIBFLAGS+=-lwebsockets -lcap
 LIBFLAGS+=-Wl,-rpath,./
 LDFLAGS +=-static-libgcc -static-libstdc++
-INC_PATH+=-I./libwebsockets.aarch64/include
-LIB_PATH+=-L./libwebsockets.aarch64/lib
+INC_PATH+=-I./mylibs.linux-aarch64/include
+LIB_PATH+=-L./mylibs.linux-aarch64/lib
