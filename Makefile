@@ -89,6 +89,9 @@ OBJ   += $(foreach file, $(SRCPP), $(file:%.cpp=%.o))
 all: $(EXE)
 	$(STRIP_CMD)
 	@printf "\033[1;33m $(ARCH) BUILD $(EXE) SUCCESS\n\033[m"
+ifneq (,$(filter -DBUILDING_LIBRARY,$(CFLAGS)))
+	-$(Q)chmod 0644 $(EXE)
+endif
 
 $(EXE): $(OBJ)
 	$(Q)$(CC) $(OBJ) $(DEBUG_FLAG) $(LIB_PATH) -o $@ $(LIBFLAGS) $(LDFLAGS)
