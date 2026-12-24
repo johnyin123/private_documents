@@ -269,12 +269,21 @@ import etcd3gw, config
 class EtcdConfig:
     update_proc = None;
     @classmethod
-    def _get_client(cls):
+    def _get_client(cls, retries=10, delay=1.5):
         use_tls = bool(config.ETCD_CA or config.ETCD_CERT or config.ETCD_KEY)
         # logger.warning("ETCD3GW Ensure your etcd server v3.5 or newer (or running with --enable-grpc-gateway enabled on v3.4)")
-        return etcd3gw.client(host=config.ETCD_SRV, port=config.ETCD_PORT, ca_cert=config.ETCD_CA, cert_key=config.ETCD_KEY, cert_cert=config.ETCD_CERT,
+        cli = etcd3gw.client(host=config.ETCD_SRV, port=config.ETCD_PORT, ca_cert=config.ETCD_CA, cert_key=config.ETCD_KEY, cert_cert=config.ETCD_CERT,
             protocol='https' if use_tls else 'http', timeout=30,
         )
+        for attempt in range(1, retries + 1):
+            try:
+                cli.status()
+                return cli
+            except etcd3gw.exceptions.ConnectionFailedError as e:
+                if attempt == retries:
+                    raise
+                logger.error(f"Network not ready (attempt {attempt}/{retries}), retrying in {delay}s...")
+                time.sleep(delay)
 
     @classmethod
     def key2fname(cls, key: str, stage: str) -> str:
