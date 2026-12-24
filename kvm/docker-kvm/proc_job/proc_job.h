@@ -20,7 +20,7 @@ typedef struct {
 #define SOCK_MODE     0600
 #define JOB_DIR       "/dev/shm/simplekvm/job"
 #define TIMEOUT_SEC   900
-#define THREAD_COUNT  5
+#define N_WORKERS     5
 
 #ifndef G_ENV_DEF
     extern g_env_t g_env;

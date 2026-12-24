@@ -186,14 +186,14 @@ int main(int argc, char *argv[]) {
         return 3;
     }
     if (is_unix_socket(t_args.sock)) { chmod(g_env.socket_path, SOCK_MODE); }
-    pthread_t threads[THREAD_COUNT];
-    for (int i = 0; i < THREAD_COUNT; i++) {
+    pthread_t threads[N_WORKERS];
+    for (int i = 0; i < N_WORKERS; i++) {
         int err = pthread_create(&threads[i], NULL, worker_thread, &t_args);
         if (err != 0) {
             log_error("pthread_create %d, failed: %s\n", i, strerror(err));
         }
     }
-    for (int i = 0; i < THREAD_COUNT; i++) {
+    for (int i = 0; i < N_WORKERS; i++) {
         pthread_join(threads[i], NULL);
     }
     close(t_args.sock);
