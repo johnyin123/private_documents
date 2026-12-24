@@ -40,27 +40,16 @@ class NetInfo(ctypes.Structure):
 def ctypes_to_python(val, field_type=None):
     # 1. Nested ctypes.Structure -> dict
     if isinstance(val, ctypes.Structure):
-        return {
-            name: ctypes_to_python(getattr(val, name), ftype)
-            for name, ftype in val._fields_
-        }
-
+        return {name: ctypes_to_python(getattr(val, name), ftype) for name, ftype in val._fields_}
     # 2. ctypes.Array (excluding char arrays, which ctypes already turns into bytes)
     if isinstance(val, ctypes.Array):
         return [ctypes_to_python(item) for item in val]
-
     # 3. Byte strings (from c_char arrays) -> str
     if isinstance(val, bytes):
         return val.decode("utf-8", errors="replace")
-
     # 4. Raw c_void_p string pointers -> str | None
     if field_type is ctypes.c_void_p:
-        return (
-            ctypes.cast(val, ctypes.c_char_p).value.decode("utf-8")
-            if val
-            else None
-        )
-
+        return (ctypes.cast(val, ctypes.c_char_p).value.decode("utf-8") if val else None)
     # 5. Standard primitives (int, float, bool, None)
     return val
 
