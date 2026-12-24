@@ -1,0 +1,11 @@
+CROSS_COMPILE=x86_64-linux-gnu-
+EXE     ?=libvirt_domain.so
+CFLAGS  +=-DBUILDING_LIBRARY
+CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-loops
+CFLAGS  +=-ffunction-sections -fdata-sections
+LDFLAGS +=-shared
+LDFLAGS +=-lxml2 -lm
+LIBFLAGS+=`pkg-config --libs libvirt`
+INC_PATH+=-I./mylibs.linux-x86_64/include
+INC_PATH+=-I./mylibs.linux-x86_64/include/libxml2
+LIB_PATH+=-L./mylibs.linux-x86_64/lib
