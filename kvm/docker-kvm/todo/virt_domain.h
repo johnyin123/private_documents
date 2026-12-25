@@ -32,22 +32,16 @@ extern "C" {
 
 #define MAX_DISKS       16
 #define MAX_NETS        4
-#define DESC_LEN        256
 #define DISK_DEV_LEN    4
-#define DISK_VOL_LEN    256
-#define NET_DEV_LEN     16
-#define NET_MAC_LEN     24
-#define DEV_XML_LEN     512
-#define VM_IPADDR_LEN   20
-#define VM_GATEWAY_LEN  16
-#define VM_CREATER_LEN  16
-#define GFX_LISTEN_LEN  16
 #include "const.h"
 #include <stdint.h>
 #include <libvirt/libvirt.h>
+#include <libxml/parser.h>
+typedef struct { const char *ptr; size_t len; } str_view_t;
 struct domain_t {
-    char uuid[VIR_UUID_STRING_BUFLEN];
-    char desc[DESC_LEN];
+    xmlDocPtr xml_doc;
+    str_view_t uuid;
+    str_view_t desc;
     uint8_t state;
     uint16_t curcpu;
     uint16_t maxcpu;
@@ -57,35 +51,36 @@ struct domain_t {
     char last_ide[DISK_DEV_LEN];
     char last_sata[DISK_DEV_LEN];
     struct {
-        char vm_ipaddr[VM_IPADDR_LEN];
-        char vm_gateway[VM_GATEWAY_LEN];
+        str_view_t vm_ipaddr;
+        str_view_t vm_gateway;
         time_t vm_create;
-        char vm_creater[VM_CREATER_LEN];
+        str_view_t vm_creater;
     } meta;
     struct {
         uint8_t type;
         uint16_t port;                  /* 0 if autoport / unassigned (-1) */
-        char listen[GFX_LISTEN_LEN];
+        str_view_t listen;
     } graphics;
     uint8_t disk_count;
     struct {
         uint8_t device;
         uint8_t type;
         uint8_t bus;
-        char dev[DISK_DEV_LEN];
-        char vol[DISK_VOL_LEN];
-        char xml[DEV_XML_LEN];
+        str_view_t dev;
+        str_view_t vol;
+        str_view_t xml;
     } disks[MAX_DISKS];
     uint8_t net_count;
     struct {
         uint8_t type;
         uint8_t model;
-        char dev[NET_DEV_LEN];
-        char mac[NET_MAC_LEN];
-        char xml[DEV_XML_LEN];
+        str_view_t dev;
+        str_view_t mac;
+        str_view_t xml;
     } nets[MAX_NETS];
 };
 EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out);
+EXPORT_API void free_domain_info(struct domain_t *out);
 
 #ifdef __cplusplus
 }

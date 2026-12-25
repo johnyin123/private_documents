@@ -6,16 +6,18 @@ import ctypes, sys, json, contextlib, datetime
 VIR_UUID_STRING_BUFLEN = 37
 MAX_DISKS       = 16
 MAX_NETS        = 4
-DESC_LEN        = 256
 DISK_DEV_LEN    = 4
-DISK_VOL_LEN    = 256
-NET_DEV_LEN     = 16
-NET_MAC_LEN     = 24
-DEV_XML_LEN     = 512
-VM_IPADDR_LEN   = 20
-VM_GATEWAY_LEN  = 16
-VM_CREATER_LEN  = 16
-GFX_LISTEN_LEN  = 16
+
+class StrView(ctypes.Structure):
+    _fields_ = [
+        ("ptr", ctypes.c_void_p),  # Use c_void_p so ctypes doesn't stop early or copy
+        ("len", ctypes.c_size_t),
+    ]
+
+    def to_str(self) -> str:
+        if not self.ptr or self.len == 0:
+            return ""
+        return ctypes.string_at(self.ptr, self.len).decode("utf-8", errors="replace")
 
 class VirtCtx(ctypes.Structure):
     _fields_ = [
@@ -29,17 +31,17 @@ class VirtCtx(ctypes.Structure):
 
 class MetaInfo(ctypes.Structure):
     _fields_ = [
-        ("vm_ipaddr",  ctypes.c_char * VM_IPADDR_LEN),
-        ("vm_gateway", ctypes.c_char * VM_GATEWAY_LEN),
+        ("vm_ipaddr",  StrView),
+        ("vm_gateway", StrView),
         ("vm_create",  ctypes.c_int64),
-        ("vm_creater", ctypes.c_char * VM_CREATER_LEN),
+        ("vm_creater", StrView),
     ]
 
 class GraphicInfo(ctypes.Structure):
     _fields_ = [
         ("type",   ctypes.c_uint8),
         ("port",   ctypes.c_uint16),
-        ("listen", ctypes.c_char * GFX_LISTEN_LEN),
+        ("listen", StrView),
     ]
 
 class DiskInfo(ctypes.Structure):
@@ -47,18 +49,18 @@ class DiskInfo(ctypes.Structure):
         ("device", ctypes.c_uint8),
         ("type",   ctypes.c_uint8),
         ("bus",    ctypes.c_uint8),
-        ("dev",    ctypes.c_char * DISK_DEV_LEN),
-        ("vol",    ctypes.c_char * DISK_VOL_LEN),
-        ("xml",    ctypes.c_char * DEV_XML_LEN),
+        ("dev",    StrView),
+        ("vol",    StrView),
+        ("xml",    StrView),
     ]
 
 class NetInfo(ctypes.Structure):
     _fields_ = [
         ("type",  ctypes.c_uint8),
         ("model", ctypes.c_uint8),
-        ("dev",   ctypes.c_char * NET_DEV_LEN),
-        ("mac",   ctypes.c_char * NET_MAC_LEN),
-        ("xml",   ctypes.c_char * DEV_XML_LEN),
+        ("dev",   StrView),
+        ("mac",   StrView),
+        ("xml",   StrView),
     ]
 
 def ctypes_to_python(val, field_type=None):
@@ -79,8 +81,9 @@ def ctypes_to_python(val, field_type=None):
 
 class DomainT(ctypes.Structure):
     _fields_ = [
-        ("uuid",        ctypes.c_char * VIR_UUID_STRING_BUFLEN),
-        ("desc",        ctypes.c_char * DESC_LEN),
+        ("xml_doc",     ctypes.c_void_p),  # xmlDocPtr
+        ("uuid",        StrView),
+        ("desc",        StrView),
         ("state",       ctypes.c_uint8),
         ("curcpu",      ctypes.c_uint16),
         ("maxcpu",      ctypes.c_uint16),

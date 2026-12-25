@@ -7,47 +7,49 @@
 #include <libxml/xmlsave.h>
 #include "virt_oper.h"
 #include "virt_domain.h"
-static size_t dump_node_xml(xmlNodePtr node, char *dst, size_t dst_size) {
-    if (!node || !dst || dst_size == 0) return 0;
+static str_view_t dump_node_xml(xmlNodePtr node) {
+    str_view_t view = { NULL, 0 };
+    if (!node) { return view; }
     xmlBufferPtr buf = xmlBufferCreate();
-    if (!buf) { return 0; }
-    int copied = xmlNodeDump(buf, node->doc, node, 0, 0); /* last 0 = no formatting */
-    if (copied > 0) {
-        copied = CPY_MEM_STR(dst, dst_size, xmlBufferContent(buf), copied);
-        if (copied < 0 || (size_t)copied >= dst_size) { copied = 0; }
+    if (!buf) { return view; }
+    int len = xmlNodeDump(buf, node->doc, node, 0, 0);
+    if (len > 0) {
+        view.len = (size_t)len;
+        /* Detaches the internal buffer without freeing the string; caller frees via xmlFree((void *)view.ptr) */
+        view.ptr = (const char *)xmlBufferDetach(buf);
     }
     xmlBufferFree(buf);
-    return (copied > 0) ? (size_t)copied : 0;
+    return view;
 }
-static int xpath_copy_str(xmlXPathContextPtr ctx, xmlNodePtr base, const char *expr, char *dst, size_t dst_size) {
-    if (!dst || dst_size == 0) { return -1; }
-    int copied = 0;
-    dst[0] = '\0';
+static str_view_t xpath_get_view(xmlXPathContextPtr ctx, xmlNodePtr base, const char *expr) {
+    str_view_t view = { NULL, 0 };
     ctx->node = base;
     xmlXPathObjectPtr obj = xmlXPathEvalExpression(BAD_CAST expr, ctx);
     if (obj && obj->nodesetval && obj->nodesetval->nodeNr > 0) {
         xmlNodePtr node = obj->nodesetval->nodeTab[0];
         if (node->children && node->children->content) {
-            copied = STR_CPY(dst, dst_size, (const char *)node->children->content);
-            if (copied <= 0 || (size_t)copied >= dst_size) { copied = -1; log_error("%s STR_CPY ERROR", expr); }
+            view.ptr = (const char *)node->children->content;
+            view.len = strlen(view.ptr);
         }
     }
-    if (obj) { xmlXPathFreeObject(obj); }
+    if (obj) xmlXPathFreeObject(obj);
     ctx->node = NULL;
-    return copied;
+    return view;
 }
-static uint64_t xpath_get_u64(xmlXPathContextPtr ctx, const char *expr, uint32_t fallback) {
-    char buf[32];
-    if (xpath_copy_str(ctx, NULL, expr, buf, sizeof(buf)) <= 0) { return fallback; }
-    return (buf[0] != '\0') ? (uint32_t)strtoul(buf, NULL, 10) : fallback;
+static uint64_t xpath_get_u64(xmlXPathContextPtr ctx, xmlNodePtr base, const char *expr, uint64_t fallback) {
+    str_view_t v = xpath_get_view(ctx, base, expr);
+    if (!v.ptr || v.len == 0) { return fallback; }
+    char *end = NULL;
+    uint64_t val = strtoull(v.ptr, &end, 10);
+    return (end == v.ptr + v.len) ? val : fallback;
 }
 static time_t xpath_get_time(xmlXPathContextPtr ctx, const char *expr, time_t fallback) {
-    char buf[32];
+    str_view_t v = xpath_get_view(ctx, NULL, expr);
+    if (!v.ptr || v.len == 0) { return fallback; }
     struct tm tm = {0};
-    if (xpath_copy_str(ctx, NULL, expr, buf, sizeof(buf)) <= 0) { return fallback; }
-    char *end = strptime(buf, "%Y-%m-%d %H:%M:%S", &tm);
-    if (!end || *end != '\0') { return fallback; }
-    tm.tm_isdst = -1;
+    char *end = strptime(v.ptr, "%Y-%m-%d %H:%M:%S", &tm);
+    if (!end || end != v.ptr + v.len) { return fallback; }
+    tm.tm_isdst = -1; /* Use timegm(&tm) instead of mktime(&tm) if timestamp is UTC */
     time_t ts = mktime(&tm);
     return (ts != (time_t)-1) ? ts : fallback;
 }
@@ -63,8 +65,7 @@ static void pick_next_dev(uint32_t mask, const char *prefix, int max_devs, char 
 }
 EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
     if (!ctx || !ctx->domain || !out) { return -1; }
-    int len, ret_val = 0;
-    char buf[64];
+    str_view_t buf;
     memset(out, 0, sizeof(*out));
     virDomainInfo info;
     if (virDomainGetInfo(ctx->domain, &info) == 0) {
@@ -75,29 +76,31 @@ EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
     }
     char *xml_desc = virDomainGetXMLDesc(ctx->domain, VIR_DOMAIN_XML_SECURE);
     if (!xml_desc) { return -2; }
-    xmlDocPtr xml_doc = xmlReadMemory(xml_desc, (int)strlen(xml_desc), "domain.xml", NULL, 0);
+    out->xml_doc = xmlReadMemory(xml_desc, (int)strlen(xml_desc), "domain.xml", NULL, 0);
     free(xml_desc);
-    if (!xml_doc) { return -3; };
-    xmlXPathContextPtr xml_ctx = xmlXPathNewContext(xml_doc);
-    if (!xml_ctx) { ret_val = -4; goto out_xml_doc; }
+    if (!out->xml_doc) { return -3; };
+    xmlXPathContextPtr xml_ctx = xmlXPathNewContext(out->xml_doc);
+    if (!xml_ctx) { return -4; }
     //xmlXPathRegisterNs(xml_ctx, BAD_CAST "mdconfig", BAD_CAST "urn:iso-meta");
-    xpath_copy_str(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/*[local-name()='vm_ipaddr']", out->meta.vm_ipaddr, sizeof(out->meta.vm_ipaddr));
-    xpath_copy_str(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/*[local-name()='vm_gateway']", out->meta.vm_gateway, sizeof(out->meta.vm_gateway));
+    out->meta.vm_ipaddr = xpath_get_view(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/*[local-name()='vm_ipaddr']");
+    out->meta.vm_gateway = xpath_get_view(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/*[local-name()='vm_gateway']");
     out->meta.vm_create = xpath_get_time(xml_ctx, "/domain/metadata/*[local-name()='meta']/*[local-name()='vm_create']", 0);
-    xpath_copy_str(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/*[local-name()='vm_creater']", out->meta.vm_creater, sizeof(out->meta.vm_creater));
+    out->meta.vm_creater = xpath_get_view(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/*[local-name()='vm_creater']");
     /* Domain-level fields */
-    xpath_copy_str(xml_ctx, NULL, "/domain/uuid",        out->uuid, sizeof(out->uuid));
-    xpath_copy_str(xml_ctx, NULL, "/domain/description", out->desc, sizeof(out->desc));
-    out->maxcpu = (uint16_t)xpath_get_u64(xml_ctx, "/domain/vcpu", 0);
-    out->curcpu = (uint16_t)xpath_get_u64(xml_ctx, "/domain/vcpu/@current", 0);
-    out->maxmem = (uint32_t)xpath_get_u64(xml_ctx, "/domain/memory", 0);
-    out->curmem = (uint32_t)xpath_get_u64(xml_ctx, "/domain/currentMemory", 0);
+    out->uuid = xpath_get_view(xml_ctx, NULL, "/domain/uuid");
+    out->desc = xpath_get_view(xml_ctx, NULL, "/domain/description");
+    out->maxcpu = (uint16_t)xpath_get_u64(xml_ctx, NULL, "/domain/vcpu", 0);
+    out->curcpu = (uint16_t)xpath_get_u64(xml_ctx, NULL, "/domain/vcpu/@current", 0);
+    out->maxmem = (uint32_t)xpath_get_u64(xml_ctx, NULL, "/domain/memory", 0);
+    out->curmem = (uint32_t)xpath_get_u64(xml_ctx, NULL, "/domain/currentMemory", 0);
     /* Parse first <graphics> element directly */
-    if ((len = xpath_copy_str(xml_ctx, NULL, "/domain/devices/graphics[1]/@type", buf, sizeof(buf)))>0) { out->graphics.type = GFX_TYPE_CODE(buf, len); }
-    if (xpath_copy_str(xml_ctx, NULL, "/domain/devices/graphics[1]/@listen", out->graphics.listen, sizeof(out->graphics.listen)) <= 0) {
-        xpath_copy_str(xml_ctx, NULL, "/domain/devices/graphics[1]/listen/@address", out->graphics.listen, sizeof(out->graphics.listen));
+    buf = xpath_get_view(xml_ctx, NULL, "/domain/devices/graphics[1]/@type");
+    if (buf.ptr) { out->graphics.type = GFX_TYPE_CODE(buf.ptr, buf.len); }
+    out->graphics.listen = xpath_get_view(xml_ctx, NULL, "/domain/devices/graphics[1]/@listen");
+    if (!out->graphics.listen.ptr)  {
+        out->graphics.listen = xpath_get_view(xml_ctx, NULL, "/domain/devices/graphics[1]/listen/@address");
     }
-    out->graphics.port = (uint16_t)xpath_get_u64(xml_ctx, "/domain/devices/graphics[1][@port > 0]/@port", 0);
+    out->graphics.port = (uint16_t)xpath_get_u64(xml_ctx, NULL, "/domain/devices/graphics[1][@port > 0]/@port", 0);
     /* 1. Parse all <disk> elements */
     uint32_t vd_mask = 0, hd_mask = 0, sd_mask = 0;
     xmlXPathObjectPtr disks_obj = xmlXPathEvalExpression(BAD_CAST "//devices/disk", xml_ctx);
@@ -106,18 +109,21 @@ EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
         if (out->disk_count > MAX_DISKS) out->disk_count = MAX_DISKS;
         for (int i = 0; i < out->disk_count; i++) {
             xmlNodePtr disk_node = disks_obj->nodesetval->nodeTab[i];
-            if ((len = xpath_copy_str(xml_ctx, disk_node, "@device", buf, sizeof(buf)))>0) { out->disks[i].device = DISK_DEVICE_CODE(buf, len); }
-            if ((len = xpath_copy_str(xml_ctx, disk_node, "@type", buf, sizeof(buf)))>0) { out->disks[i].type = DISK_TYPE_CODE(buf, len); }
-            if ((len = xpath_copy_str(xml_ctx, disk_node, "target/@bus", buf, sizeof(buf)))>0) { out->disks[i].bus = DISK_BUS_CODE(buf, len); }
-            xpath_copy_str(xml_ctx, disk_node, "target/@dev",  out->disks[i].dev, sizeof(out->disks[i].dev));
-            xpath_copy_str(xml_ctx, disk_node, "source/@file | source/@dev | source/@name", out->disks[i].vol, sizeof(out->disks[i].vol));
-            dump_node_xml(disk_node, out->disks[i].xml, sizeof(out->disks[i].xml));
-            const char *d = out->disks[i].dev;
-            if (d[0] && d[1] && d[2] >= 'a' && d[2] <= 'z' && d[3] == '\0') {
-                uint32_t bit = 1U << (d[2] - 'a');
-                if (d[0] == 'v' && d[1] == 'd') vd_mask |= bit;
-                else if (d[0] == 'h' && d[1] == 'd') hd_mask |= bit;
-                else if (d[0] == 's' && d[1] == 'd') sd_mask |= bit;
+            buf = xpath_get_view(xml_ctx, disk_node, "@device");
+            if (buf.ptr) { out->disks[i].device = DISK_DEVICE_CODE(buf.ptr, buf.len); }
+            buf = xpath_get_view(xml_ctx, disk_node, "@type");
+            if (buf.ptr) { out->disks[i].type = DISK_TYPE_CODE(buf.ptr, buf.len); }
+            buf = xpath_get_view(xml_ctx, disk_node, "target/@bus");
+            if (buf.ptr) { out->disks[i].bus = DISK_BUS_CODE(buf.ptr, buf.len); }
+            out->disks[i].dev = xpath_get_view(xml_ctx, disk_node, "target/@dev");
+            out->disks[i].vol = xpath_get_view(xml_ctx, disk_node, "source/@file | source/@dev | source/@name");
+            out->disks[i].xml = dump_node_xml(disk_node);
+            str_view_t d = out->disks[i].dev;
+            if (d.ptr[0] && d.ptr[1] && d.ptr[2] >= 'a' && d.ptr[2] <= 'z' && d.ptr[3] == '\0') {
+                uint32_t bit = 1U << (d.ptr[2] - 'a');
+                if (d.ptr[0] == 'v' && d.ptr[1] == 'd') vd_mask |= bit;
+                else if (d.ptr[0] == 'h' && d.ptr[1] == 'd') hd_mask |= bit;
+                else if (d.ptr[0] == 's' && d.ptr[1] == 'd') sd_mask |= bit;
             }
         }
     }
@@ -133,18 +139,21 @@ EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
         if (out->net_count > MAX_NETS) out->net_count = MAX_NETS;
         for (int i = 0; i < out->net_count; i++) {
             xmlNodePtr net_node = nets_obj->nodesetval->nodeTab[i];
-            if ((len = xpath_copy_str(xml_ctx, net_node, "@type", buf, sizeof(buf)))>0) { out->nets[i].type = NET_TYPE_CODE(buf, len); }
-            if ((len = xpath_copy_str(xml_ctx, net_node, "model/@type",buf, sizeof(buf)))>0) { out->nets[i].model = NET_MODEL_CODE(buf, len); }
-            xpath_copy_str(xml_ctx, net_node, "target/@dev",  out->nets[i].dev,   sizeof(out->nets[i].dev));
-            xpath_copy_str(xml_ctx, net_node, "mac/@address", out->nets[i].mac,   sizeof(out->nets[i].mac));
-            dump_node_xml(net_node, out->nets[i].xml, sizeof(out->nets[i].xml));
+            buf = xpath_get_view(xml_ctx, net_node, "@type");
+            if (buf.ptr) { out->nets[i].type = NET_TYPE_CODE(buf.ptr, buf.len); }
+            buf = xpath_get_view(xml_ctx, net_node, "model/@type");
+            if (buf.ptr) { out->nets[i].model = NET_MODEL_CODE(buf.ptr, buf.len); }
+            out->nets[i].dev = xpath_get_view(xml_ctx, net_node, "target/@dev");
+            out->nets[i].mac = xpath_get_view(xml_ctx, net_node, "mac/@address");
+            out->nets[i].xml = dump_node_xml(net_node);
         }
     }
     if (nets_obj) { xmlXPathFreeObject(nets_obj); }
     xmlXPathFreeContext(xml_ctx);
-out_xml_doc:
-    xmlFreeDoc(xml_doc);
-    return ret_val;
+    return 0;
+}
+EXPORT_API void free_domain_info(struct domain_t *out) {
+    if (out->xml_doc) { xmlFreeDoc(out->xml_doc); }
 }
 LIB_INIT static void Initializer() {
     const char* env_val = getenv("TRACE");
