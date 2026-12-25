@@ -93,6 +93,18 @@ extern const char  *net_model_map[];
 enum net_model_t { S_N_MODEL(_ITEM) };
 #undef _ITEM
 
+#define S_GFX_TYPE(X) \
+    X(NA,    E_GFX_TYPE_NA) \
+    X(vnc,   E_GFX_TYPE_VNC) \
+    X(spice, E_GFX_TYPE_SPICE)
+extern const size_t gfx_type_map_len;
+extern const char  *gfx_type_map[];
+#define GFX_TYPE_STR(c) (const char *)code2ptr((c), (const void **)gfx_type_map, gfx_type_map_len, "NA")
+#define GFX_TYPE_CODE(s, len)  str2code((s), (len), (const void **)gfx_type_map, gfx_type_map_len, E_GFX_TYPE_NA)
+#define _ITEM(n, c)   c,
+enum gfx_type_t { S_GFX_TYPE(_ITEM) };
+#undef _ITEM
+
 #include <libvirt/libvirt.h>
 #define S_VM_STATE(X) \
     X(nostate,     VIR_DOMAIN_NOSTATE) \
@@ -107,7 +119,6 @@ enum net_model_t { S_N_MODEL(_ITEM) };
 extern const size_t vm_state_map_len;
 extern const char  *vm_state_map[];
 #define VM_STATE_STR(c) (const char *)code2ptr((c), (const void **)vm_state_map, vm_state_map_len, "nostate")
-
 
 #ifdef __cplusplus
 }

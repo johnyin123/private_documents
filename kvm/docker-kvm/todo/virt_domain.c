@@ -92,6 +92,12 @@ EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
     out->curcpu = (uint16_t)xpath_get_u64(xml_ctx, "/domain/vcpu/@current", 0);
     out->maxmem = (uint32_t)xpath_get_u64(xml_ctx, "/domain/memory", 0);
     out->curmem = (uint32_t)xpath_get_u64(xml_ctx, "/domain/currentMemory", 0);
+    /* Parse first <graphics> element directly */
+    if ((len = xpath_copy_str(xml_ctx, NULL, "/domain/devices/graphics[1]/@type", buf, sizeof(buf)))>0) { out->graphics.type = GFX_TYPE_CODE(buf, len); }
+    if (xpath_copy_str(xml_ctx, NULL, "/domain/devices/graphics[1]/@listen", out->graphics.listen, sizeof(out->graphics.listen)) <= 0) {
+        xpath_copy_str(xml_ctx, NULL, "/domain/devices/graphics[1]/listen/@address", out->graphics.listen, sizeof(out->graphics.listen));
+    }
+    out->graphics.port = (uint16_t)xpath_get_u64(xml_ctx, "/domain/devices/graphics[1][@port > 0]/@port", 0);
     /* 1. Parse all <disk> elements */
     uint32_t vd_mask = 0, hd_mask = 0, sd_mask = 0;
     xmlXPathObjectPtr disks_obj = xmlXPathEvalExpression(BAD_CAST "//devices/disk", xml_ctx);

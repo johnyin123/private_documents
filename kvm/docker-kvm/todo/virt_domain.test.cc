@@ -12,6 +12,9 @@ void print_domain_info(const struct domain_t *d) {
     printf("Desc    : %s\n", d->desc[0] ? d->desc : "(none)");
     printf("vCPUs   : %u / %u\n", d->curcpu, d->maxcpu);
     printf("Memory  : %u / %u KiB\n", d->curmem, d->maxmem);
+    if (d->graphics.type != E_GFX_TYPE_NA) {
+        printf("Graphic : %s %s:%d\n", GFX_TYPE_STR(d->graphics.type), d->graphics.listen, d->graphics.port);
+    }
     char buf[20];
     strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S", localtime(&d->meta.vm_create));
     printf("meta    : %s, %s, %s, %s\n", d->meta.vm_ipaddr, d->meta.vm_gateway, d->meta.vm_creater, buf);

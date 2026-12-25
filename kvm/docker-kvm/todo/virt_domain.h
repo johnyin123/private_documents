@@ -41,6 +41,7 @@ extern "C" {
 #define VM_IPADDR_LEN   20
 #define VM_GATEWAY_LEN  16
 #define VM_CREATER_LEN  16
+#define GFX_LISTEN_LEN  16
 #include "const.h"
 #include <stdint.h>
 #include <libvirt/libvirt.h>
@@ -61,6 +62,11 @@ struct domain_t {
         time_t vm_create;
         char vm_creater[VM_CREATER_LEN];
     } meta;
+    struct {
+        uint8_t type;
+        uint16_t port;                  /* 0 if autoport / unassigned (-1) */
+        char listen[GFX_LISTEN_LEN];
+    } graphics;
     uint8_t disk_count;
     struct {
         uint8_t device;

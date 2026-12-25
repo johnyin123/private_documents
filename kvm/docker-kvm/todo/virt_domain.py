@@ -15,6 +15,7 @@ DEV_XML_LEN     = 512
 VM_IPADDR_LEN   = 20
 VM_GATEWAY_LEN  = 16
 VM_CREATER_LEN  = 16
+GFX_LISTEN_LEN  = 16
 
 class VirtCtx(ctypes.Structure):
     _fields_ = [
@@ -25,6 +26,21 @@ class VirtCtx(ctypes.Structure):
     @property
     def uuid_str(self) -> str:
         return self.uuid.decode("utf-8", errors="replace")
+
+class MetaInfo(ctypes.Structure):
+    _fields_ = [
+        ("vm_ipaddr",  ctypes.c_char * VM_IPADDR_LEN),
+        ("vm_gateway", ctypes.c_char * VM_GATEWAY_LEN),
+        ("vm_create",  ctypes.c_int64),
+        ("vm_creater", ctypes.c_char * VM_CREATER_LEN),
+    ]
+
+class GraphicInfo(ctypes.Structure):
+    _fields_ = [
+        ("type",   ctypes.c_uint8),
+        ("port",   ctypes.c_uint16),
+        ("listen", ctypes.c_char * GFX_LISTEN_LEN),
+    ]
 
 class DiskInfo(ctypes.Structure):
     _fields_ = [
@@ -43,14 +59,6 @@ class NetInfo(ctypes.Structure):
         ("dev",   ctypes.c_char * NET_DEV_LEN),
         ("mac",   ctypes.c_char * NET_MAC_LEN),
         ("xml",   ctypes.c_char * DEV_XML_LEN),
-    ]
-
-class MetaInfo(ctypes.Structure):
-    _fields_ = [
-        ("vm_ipaddr",  ctypes.c_char * VM_IPADDR_LEN),
-        ("vm_gateway", ctypes.c_char * VM_GATEWAY_LEN),
-        ("vm_create",  ctypes.c_int64),
-        ("vm_creater", ctypes.c_char * VM_CREATER_LEN),
     ]
 
 def ctypes_to_python(val, field_type=None):
@@ -82,6 +90,7 @@ class DomainT(ctypes.Structure):
         ("last_ide",    ctypes.c_char * DISK_DEV_LEN),
         ("last_sata",   ctypes.c_char * DISK_DEV_LEN),
         ("meta",        MetaInfo),
+        ("graphics",    GraphicInfo),
         ("disk_count",  ctypes.c_uint8),
         ("disks",       DiskInfo * MAX_DISKS),
         ("net_count",   ctypes.c_uint8),
