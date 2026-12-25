@@ -34,6 +34,9 @@ extern "C" {
 #define NET_DEV_LEN     16
 #define NET_MAC_LEN     24
 #define DEV_XML_LEN     512
+#define VM_IPADDR_LEN   20
+#define VM_GATEWAY_LEN  16
+#define VM_CREATER_LEN  16
 #include "const.h"
 #include <stdint.h>
 #include <libvirt/libvirt.h>
@@ -48,6 +51,12 @@ struct domain_t {
     char last_virtio[DISK_DEV_LEN];
     char last_ide[DISK_DEV_LEN];
     char last_sata[DISK_DEV_LEN];
+    struct {
+        char vm_ipaddr[VM_IPADDR_LEN];
+        char vm_gateway[VM_GATEWAY_LEN];
+        time_t vm_create;
+        char vm_creater[VM_CREATER_LEN];
+    } meta;
     uint8_t disk_count;
     struct {
         uint8_t device;

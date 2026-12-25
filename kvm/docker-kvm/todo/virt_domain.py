@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import ctypes, sys, json
+from datetime import datetime, timezone
 
 VIR_UUID_STRING_BUFLEN = 37
 MAX_DISKS       = 16
@@ -12,6 +13,9 @@ DISK_VOL_LEN    = 256
 NET_DEV_LEN     = 16
 NET_MAC_LEN     = 24
 DEV_XML_LEN     = 512
+VM_IPADDR_LEN   = 20
+VM_GATEWAY_LEN  = 16
+VM_CREATER_LEN  = 16
 
 class DiskInfo(ctypes.Structure):
     _fields_ = [
@@ -30,6 +34,14 @@ class NetInfo(ctypes.Structure):
         ("dev",   ctypes.c_char * NET_DEV_LEN),
         ("mac",   ctypes.c_char * NET_MAC_LEN),
         ("xml",   ctypes.c_char * DEV_XML_LEN),
+    ]
+
+class MetaInfo(ctypes.Structure):
+    _fields_ = [
+        ("vm_ipaddr",  ctypes.c_char * VM_IPADDR_LEN),
+        ("vm_gateway", ctypes.c_char * VM_GATEWAY_LEN),
+        ("vm_create",  ctypes.c_int64),
+        ("vm_creater", ctypes.c_char * VM_CREATER_LEN),
     ]
 
 def ctypes_to_python(val, field_type=None):
@@ -60,6 +72,7 @@ class DomainT(ctypes.Structure):
         ("last_virtio", ctypes.c_char * DISK_DEV_LEN),
         ("last_ide",    ctypes.c_char * DISK_DEV_LEN),
         ("last_sata",   ctypes.c_char * DISK_DEV_LEN),
+        ("meta",        MetaInfo),
         ("disk_count",  ctypes.c_uint8),
         ("disks",       DiskInfo * MAX_DISKS),
         ("net_count",   ctypes.c_uint8),
@@ -88,6 +101,7 @@ def main():
         print("Failed to get domain info")
         sys.exit(1)
     print(json.dumps(out.to_dict(), indent=2))
+    print(datetime.fromtimestamp(out.meta.vm_create).strftime("%Y-%m-%d %H:%M:%S"))
 
 if __name__ == "__main__":
     main()

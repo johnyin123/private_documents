@@ -1,36 +1,24 @@
 #define G_ENV_DEF
 #include "global.h"
+#include <time.h>
 #include <libvirt/libvirt.h>
 #include <libxml/parser.h>
 #include <libxml/xpath.h>
 #include <libxml/xmlsave.h>
 #include "virt_oper.h"
 #include "virt_domain.h"
-/* --- Stack-writer context for serializing a node directly into char[DEV_XML_LEN] --- */
-typedef struct { char *buf; size_t cap; size_t len; } stack_writer_t;
-static int stack_write_cb(void *context, const char *buffer, int len) {
-    stack_writer_t *w = (stack_writer_t *)context;
-    if (!w || len < 0) return -1;
-    if (w->len + 1 < w->cap) {
-        size_t avail = w->cap - 1 - w->len;
-        size_t to_copy = ((size_t)len < avail) ? (size_t)len : avail;
-        memcpy(w->buf + w->len, buffer, to_copy);
-        w->len += to_copy;
-        w->buf[w->len] = '\0';
+static size_t dump_node_xml(xmlNodePtr node, char *dst, size_t dst_size) {
+    if (!node || !dst || dst_size == 0) return 0;
+    xmlBufferPtr buf = xmlBufferCreate();
+    if (!buf) { return 0; }
+    int copied = xmlNodeDump(buf, node->doc, node, 0, 0); /* last 0 = no formatting */
+    if (copied > 0) {
+        copied = CPY_MEM_STR(dst, dst_size, xmlBufferContent(buf), copied);
+        if (copied < 0 || (size_t)copied >= dst_size) { copied = 0; }
     }
-    return len; /* Report all bytes consumed so libxml2 doesn't error on truncation */
+    xmlBufferFree(buf);
+    return (copied > 0) ? (size_t)copied : 0;
 }
-static void dump_node_xml(xmlNodePtr node, char *dst, size_t dst_size) {
-    if (!node || !dst || dst_size == 0) return;
-    dst[0] = '\0';
-    stack_writer_t writer = { .buf = dst, .cap = dst_size, .len = 0 };
-    xmlSaveCtxtPtr save = xmlSaveToIO(stack_write_cb, NULL, &writer, NULL, XML_SAVE_FORMAT);
-    if (save) {
-        xmlSaveTree(save, node);
-        xmlSaveClose(save);
-    }
-}
-/* --- Relative XPath helper (evaluates from ctx->node if non-NULL, or document root) --- */
 static int xpath_copy_str(xmlXPathContextPtr ctx, xmlNodePtr base, const char *expr, char *dst, size_t dst_size) {
     if (!dst || dst_size == 0) { return -1; }
     int copied = 0;
@@ -48,10 +36,20 @@ static int xpath_copy_str(xmlXPathContextPtr ctx, xmlNodePtr base, const char *e
     ctx->node = NULL;
     return copied;
 }
-static uint32_t xpath_get_u32(xmlXPathContextPtr ctx, const char *expr, uint32_t fallback) {
+static uint64_t xpath_get_u64(xmlXPathContextPtr ctx, const char *expr, uint32_t fallback) {
     char buf[32];
-    xpath_copy_str(ctx, NULL, expr, buf, sizeof(buf));
+    if (xpath_copy_str(ctx, NULL, expr, buf, sizeof(buf)) <= 0) { return fallback; }
     return (buf[0] != '\0') ? (uint32_t)strtoul(buf, NULL, 10) : fallback;
+}
+static time_t xpath_get_time(xmlXPathContextPtr ctx, const char *expr, time_t fallback) {
+    char buf[32];
+    struct tm tm = {0};
+    if (xpath_copy_str(ctx, NULL, expr, buf, sizeof(buf)) <= 0) { return fallback; }
+    char *end = strptime(buf, "%Y-%m-%d %H:%M:%S", &tm);
+    if (!end || *end != '\0') { return fallback; }
+    tm.tm_isdst = -1;
+    time_t ts = mktime(&tm);
+    return (ts != (time_t)-1) ? ts : fallback;
 }
 static void pick_next_dev(uint32_t mask, const char *prefix, int max_devs, char out[DISK_DEV_LEN]) {
     for (int i = 0; i < max_devs; i++) {
@@ -83,16 +81,18 @@ int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
     if (!xml_doc) { return -3; };
     xmlXPathContextPtr xml_ctx = xmlXPathNewContext(xml_doc);
     if (!xml_ctx) { ret_val = -4; goto out_xml_doc; }
+    //xmlXPathRegisterNs(xml_ctx, BAD_CAST "mdconfig", BAD_CAST "urn:iso-meta");
+    xpath_copy_str(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/vm_ipaddr", out->meta.vm_ipaddr, sizeof(out->meta.vm_ipaddr));
+    xpath_copy_str(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/vm_gateway", out->meta.vm_gateway, sizeof(out->meta.vm_gateway));
+    out->meta.vm_create = xpath_get_time(xml_ctx, "/domain/metadata/*[local-name()='meta']/vm_create", 0);
+    xpath_copy_str(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/vm_creater", out->meta.vm_creater, sizeof(out->meta.vm_creater));
     /* Domain-level fields */
     xpath_copy_str(xml_ctx, NULL, "/domain/uuid",        out->uuid, sizeof(out->uuid));
     xpath_copy_str(xml_ctx, NULL, "/domain/description", out->desc, sizeof(out->desc));
-    out->maxcpu = xpath_get_u32(xml_ctx, "/domain/vcpu", out->curcpu);
-    uint32_t xml_curcpu = xpath_get_u32(xml_ctx, "/domain/vcpu/@current", out->maxcpu);
-    if (out->curcpu == 0) out->curcpu = xml_curcpu;
-    uint32_t xml_maxmem = xpath_get_u32(xml_ctx, "/domain/memory", 0);
-    uint32_t xml_curmem = xpath_get_u32(xml_ctx, "/domain/currentMemory", 0);
-    if (xml_maxmem > 0) out->maxmem = xml_maxmem;
-    if (xml_curmem > 0) out->curmem = xml_curmem;
+    out->maxcpu = (uint16_t)xpath_get_u64(xml_ctx, "/domain/vcpu", 0);
+    out->curcpu = (uint16_t)xpath_get_u64(xml_ctx, "/domain/vcpu/@current", 0);
+    out->maxmem = (uint32_t)xpath_get_u64(xml_ctx, "/domain/memory", 0);
+    out->curmem = (uint32_t)xpath_get_u64(xml_ctx, "/domain/currentMemory", 0);
     /* 1. Parse all <disk> elements */
     uint32_t vd_mask = 0, hd_mask = 0, sd_mask = 0;
     xmlXPathObjectPtr disks_obj = xmlXPathEvalExpression(BAD_CAST "//devices/disk", xml_ctx);
