@@ -20,3 +20,7 @@ const size_t net_type_map_len = ARRAY_LEN(net_type_map);
 const char *net_model_map[] = { S_N_MODEL(_ITEM) };
 const size_t net_model_map_len = ARRAY_LEN(net_model_map);
 #undef _ITEM
+#define _ITEM(n, c)   [c] = #n,
+const char *vm_state_map[] = { S_VM_STATE(_ITEM) };
+const size_t vm_state_map_len = ARRAY_LEN(vm_state_map);
+#undef _ITEM

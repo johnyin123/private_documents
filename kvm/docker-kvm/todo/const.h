@@ -93,6 +93,22 @@ extern const char  *net_model_map[];
 enum net_model_t { S_N_MODEL(_ITEM) };
 #undef _ITEM
 
+#include <libvirt/libvirt.h>
+#define S_VM_STATE(X) \
+    X(nostate,     VIR_DOMAIN_NOSTATE) \
+    X(running,     VIR_DOMAIN_RUNNING) \
+    X(blocked,     VIR_DOMAIN_BLOCKED) \
+    X(paused,      VIR_DOMAIN_PAUSED) \
+    X(shutdown,    VIR_DOMAIN_SHUTDOWN) \
+    X(shutoff,     VIR_DOMAIN_SHUTOFF) \
+    X(crashed,     VIR_DOMAIN_CRASHED) \
+    X(pmsuspended, VIR_DOMAIN_PMSUSPENDED)
+
+extern const size_t vm_state_map_len;
+extern const char  *vm_state_map[];
+#define VM_STATE_STR(c) (const char *)code2ptr((c), (const void **)vm_state_map, vm_state_map_len, "nostate")
+
+
 #ifdef __cplusplus
 }
 #endif
