@@ -81,10 +81,10 @@ EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
     xmlXPathContextPtr xml_ctx = xmlXPathNewContext(xml_doc);
     if (!xml_ctx) { ret_val = -4; goto out_xml_doc; }
     //xmlXPathRegisterNs(xml_ctx, BAD_CAST "mdconfig", BAD_CAST "urn:iso-meta");
-    xpath_copy_str(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/vm_ipaddr", out->meta.vm_ipaddr, sizeof(out->meta.vm_ipaddr));
-    xpath_copy_str(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/vm_gateway", out->meta.vm_gateway, sizeof(out->meta.vm_gateway));
-    out->meta.vm_create = xpath_get_time(xml_ctx, "/domain/metadata/*[local-name()='meta']/vm_create", 0);
-    xpath_copy_str(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/vm_creater", out->meta.vm_creater, sizeof(out->meta.vm_creater));
+    xpath_copy_str(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/*[local-name()='vm_ipaddr']", out->meta.vm_ipaddr, sizeof(out->meta.vm_ipaddr));
+    xpath_copy_str(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/*[local-name()='vm_gateway']", out->meta.vm_gateway, sizeof(out->meta.vm_gateway));
+    out->meta.vm_create = xpath_get_time(xml_ctx, "/domain/metadata/*[local-name()='meta']/*[local-name()='vm_create']", 0);
+    xpath_copy_str(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/*[local-name()='vm_creater']", out->meta.vm_creater, sizeof(out->meta.vm_creater));
     /* Domain-level fields */
     xpath_copy_str(xml_ctx, NULL, "/domain/uuid",        out->uuid, sizeof(out->uuid));
     xpath_copy_str(xml_ctx, NULL, "/domain/description", out->desc, sizeof(out->desc));
