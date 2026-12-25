@@ -114,7 +114,7 @@ lib.refresh_all_pool.argtypes = [ ctypes.POINTER(VirtCtx) ]
 lib.refresh_all_pool.restype = None
 
 @contextlib.contextmanager
-def virt_session(uri: str | None = None, uuid: str | None = None):
+def virt_session(uri: str, uuid: str | None = None):
     ctx = VirtCtx()
     c_uri  = uri.encode('utf-8') if uri is not None else None
     c_uuid = uuid.encode('utf-8') if uuid is not None else None
