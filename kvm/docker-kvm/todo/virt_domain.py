@@ -68,19 +68,14 @@ def ctypes_to_python(val, field_type=None):
         if not val.ptr or val.len == 0:
             return ""
         return ctypes.string_at(val.ptr, val.len).decode("utf-8", errors="replace")
-    # 1. Nested ctypes.Structure -> dict
     if isinstance(val, ctypes.Structure):
         return {name: ctypes_to_python(getattr(val, name), ftype) for name, ftype in val._fields_}
-    # 2. ctypes.Array (excluding char arrays, which ctypes already turns into bytes)
     if isinstance(val, ctypes.Array):
         return [ctypes_to_python(item) for item in val]
-    # 3. Byte strings (from c_char arrays) -> str
     if isinstance(val, bytes):
         return val.decode("utf-8", errors="replace")
-    # 4. Raw c_void_p string pointers -> str | None
     if field_type is ctypes.c_void_p:
         return (ctypes.cast(val, ctypes.c_char_p).value.decode("utf-8") if val else None)
-    # 5. Standard primitives (int, float, bool, None)
     return val
 
 class DomainT(ctypes.Structure):
@@ -105,6 +100,7 @@ class DomainT(ctypes.Structure):
     ]
     def to_dict(self) -> dict:
         data = ctypes_to_python(self)
+        data.pop('xml_doc', None)
         # Replace 'disks' and 'disk_count' with your actual field names
         if "disks" in data and "disk_count" in data:
             data["disks"] = data["disks"][: data["disk_count"]]
@@ -144,8 +140,8 @@ def virt_session(uri: str, uuid: str | None = None):
 def main():
     lib.init_virt()
     print(f'=======DomainT Len = {ctypes.sizeof(DomainT)}')
-    uuid="8f29253e-a475-448a-9856-fa69606d45ba"
-    uri="qemu+ssh://root@192.168.169.1:60022/system"
+    uuid="418a924e-df40-47dc-98ac-7b95cf832afe"
+    uri="qemu+ssh://johnyin@192.168.169.1:60022/system"
     out = DomainT()
     with virt_session(uri, uuid) as ctx:
         if lib.get_domain_info(ctypes.byref(ctx), ctypes.byref(out)) != 0:
