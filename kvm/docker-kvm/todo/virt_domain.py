@@ -1,8 +1,7 @@
 #!/usr/bin/env -S python3 -B
 # -*- coding: utf-8 -*-
 
-import ctypes, sys, json
-from datetime import datetime, timezone
+import ctypes, sys, json, contextlib, datetime
 
 VIR_UUID_STRING_BUFLEN = 37
 MAX_DISKS       = 16
@@ -114,22 +113,30 @@ lib.virt_attach.restype = ctypes.c_bool
 lib.refresh_all_pool.argtypes = [ ctypes.POINTER(VirtCtx) ]
 lib.refresh_all_pool.restype = None
 
+@contextlib.contextmanager
+def virt_session(uri: str | None = None, uuid: str | None = None):
+    ctx = VirtCtx()
+    c_uri  = uri.encode('utf-8') if uri is not None else None
+    c_uuid = uuid.encode('utf-8') if uuid is not None else None
+    if not lib.virt_ctx_init(ctypes.byref(ctx), c_uri, c_uuid):
+        raise RuntimeError(f'virt_ctx_init failed (uri={uri!r}, uuid={uuid!r})')
+    try:
+        yield ctx
+    finally:
+        lib.virt_ctx_cleanup(ctypes.byref(ctx))
+
 def main():
+    lib.init_virt()
     print(f'=======DomainT Len = {ctypes.sizeof(DomainT)}')
     uuid="8f29253e-a475-448a-9856-fa69606d45ba"
     uri="qemu+ssh://root@192.168.169.1:60022/system"
-    ctx = VirtCtx()
     out = DomainT()
-    lib.init_virt()
-    if not lib.virt_ctx_init(ctypes.byref(ctx), uri.encode("utf-8"), uuid.encode("utf-8")):
-        print("Failed ctx init")
-        sys.exit(1)
-    if lib.get_domain_info(ctypes.byref(ctx), ctypes.byref(out)) != 0:
-        print("Failed to get domain info")
-        sys.exit(1)
-    lib.virt_ctx_cleanup(ctypes.byref(ctx));
-    print(json.dumps(out.to_dict(), indent=2))
-    print(datetime.fromtimestamp(out.meta.vm_create).strftime("%Y-%m-%d %H:%M:%S"))
+    with virt_session(uri, uuid) as ctx:
+        if lib.get_domain_info(ctypes.byref(ctx), ctypes.byref(out)) != 0:
+            print("Failed to get domain info")
+            sys.exit(1)
+        print(json.dumps(out.to_dict(), indent=2))
+        print(datetime.datetime.fromtimestamp(out.meta.vm_create).strftime("%Y-%m-%d %H:%M:%S"))
 
 if __name__ == "__main__":
     main()

@@ -1,8 +1,15 @@
 #include "virt_oper.h"
 #include "utils.h"
 #include <string.h>
+
+static void virt_error_cb(void *userdata, virErrorPtr err) {
+    (void)userdata;
+    if (!err || err->level == VIR_ERR_NONE) { return; }
+    log_error("libvirt [%d/%d]: %s", err->domain, err->code, err->message ? err->message : "unknown error");
+}
 EXPORT_API bool init_virt() {
     if (virInitialize() < 0) { log_error("libvirt init failed"); return false; }
+    virSetErrorFunc(NULL, virt_error_cb);
     if (virEventRegisterDefaultImpl() < 0) { log_error("libvirt register evloop: %s", virGetLastErrorMessage()); return false; }
     return true;
 }
