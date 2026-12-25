@@ -1,9 +1,5 @@
 #define G_ENV_DEF
 #include "global.h"
-#include <stdio.h>
-#include <stdint.h>
-#include <stdlib.h>
-#include <string.h>
 #include <libvirt/libvirt.h>
 #include <libxml/parser.h>
 #include <libxml/xpath.h>
@@ -35,20 +31,22 @@ static void dump_node_xml(xmlNodePtr node, char *dst, size_t dst_size) {
     }
 }
 /* --- Relative XPath helper (evaluates from ctx->node if non-NULL, or document root) --- */
-static void xpath_copy_str(xmlXPathContextPtr ctx, xmlNodePtr base, const char *expr, char *dst, size_t dst_size) {
-    if (!dst || dst_size == 0) { return; }
+static int xpath_copy_str(xmlXPathContextPtr ctx, xmlNodePtr base, const char *expr, char *dst, size_t dst_size) {
+    if (!dst || dst_size == 0) { return -1; }
+    int copied = 0;
     dst[0] = '\0';
     ctx->node = base;
     xmlXPathObjectPtr obj = xmlXPathEvalExpression(BAD_CAST expr, ctx);
     if (obj && obj->nodesetval && obj->nodesetval->nodeNr > 0) {
         xmlNodePtr node = obj->nodesetval->nodeTab[0];
         if (node->children && node->children->content) {
-            int n = STR_CPY(dst, dst_size, (const char *)node->children->content);
-            if (n <= 0 || (size_t)n >= dst_size) { log_error("%s STR_CPY ERROR", expr); }
+            copied = STR_CPY(dst, dst_size, (const char *)node->children->content);
+            if (copied <= 0 || (size_t)copied >= dst_size) { copied = -1; log_error("%s STR_CPY ERROR", expr); }
         }
     }
-    if (obj) xmlXPathFreeObject(obj);
+    if (obj) { xmlXPathFreeObject(obj); }
     ctx->node = NULL;
+    return copied;
 }
 static uint32_t xpath_get_u32(xmlXPathContextPtr ctx, const char *expr, uint32_t fallback) {
     char buf[32];
@@ -68,11 +66,12 @@ static void pick_next_dev(uint32_t mask, const char *prefix, int max_devs, char 
 int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
     if (!ctx || !ctx->domain || !out) { return -1; }
     int ret_val = 0;
+    int len;
+    char buf[64];
     memset(out, 0, sizeof(*out));
     virDomainInfo info;
     if (virDomainGetInfo(ctx->domain, &info) == 0) {
         out->state   = info.state;
-        out->cputime = info.cpuTime;
         out->curcpu  = info.nrVirtCpu;
         out->curmem  = (uint32_t)info.memory;
         out->maxmem  = (uint32_t)info.maxMem;
@@ -102,10 +101,10 @@ int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
         if (out->disk_count > MAX_DISKS) out->disk_count = MAX_DISKS;
         for (int i = 0; i < out->disk_count; i++) {
             xmlNodePtr disk_node = disks_obj->nodesetval->nodeTab[i];
-            xpath_copy_str(xml_ctx, disk_node, "@device",      out->disks[i].device, sizeof(out->disks[i].device));
-            xpath_copy_str(xml_ctx, disk_node, "@type",        out->disks[i].type,   sizeof(out->disks[i].type));
-            xpath_copy_str(xml_ctx, disk_node, "target/@bus",  out->disks[i].bus,    sizeof(out->disks[i].bus));
-            xpath_copy_str(xml_ctx, disk_node, "target/@dev",  out->disks[i].dev,    sizeof(out->disks[i].dev));
+            if ((len = xpath_copy_str(xml_ctx, disk_node, "@device", buf, sizeof(buf)))>0) { out->disks[i].device = DISK_DEVICE_CODE(buf, len); }
+            if ((len = xpath_copy_str(xml_ctx, disk_node, "@type", buf, sizeof(buf)))>0) { out->disks[i].type = DISK_TYPE_CODE(buf, len); }
+            if ((len = xpath_copy_str(xml_ctx, disk_node, "target/@bus", buf, sizeof(buf)))>0) { out->disks[i].bus = DISK_BUS_CODE(buf, len); }
+            xpath_copy_str(xml_ctx, disk_node, "target/@dev",  out->disks[i].dev, sizeof(out->disks[i].dev));
             xpath_copy_str(xml_ctx, disk_node, "source/@file | source/@dev | source/@name", out->disks[i].vol, sizeof(out->disks[i].vol));
             dump_node_xml(disk_node, out->disks[i].xml, sizeof(out->disks[i].xml));
             const char *d = out->disks[i].dev;
@@ -129,9 +128,9 @@ int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
         if (out->net_count > MAX_NETS) out->net_count = MAX_NETS;
         for (int i = 0; i < out->net_count; i++) {
             xmlNodePtr net_node = nets_obj->nodesetval->nodeTab[i];
-            xpath_copy_str(xml_ctx, net_node, "@type",        out->nets[i].type,  sizeof(out->nets[i].type));
+            if ((len = xpath_copy_str(xml_ctx, net_node, "@type", buf, sizeof(buf)))>0) { out->nets[i].type = NET_TYPE_CODE(buf, len); }
+            if ((len = xpath_copy_str(xml_ctx, net_node, "model/@type",buf, sizeof(buf)))>0) { out->nets[i].model = NET_MODEL_CODE(buf, len); }
             xpath_copy_str(xml_ctx, net_node, "target/@dev",  out->nets[i].dev,   sizeof(out->nets[i].dev));
-            xpath_copy_str(xml_ctx, net_node, "model/@type",  out->nets[i].model, sizeof(out->nets[i].model));
             xpath_copy_str(xml_ctx, net_node, "mac/@address", out->nets[i].mac,   sizeof(out->nets[i].mac));
             dump_node_xml(net_node, out->nets[i].xml, sizeof(out->nets[i].xml));
         }
@@ -158,77 +157,3 @@ LIB_INIT static void Initializer() {
 LIB_DEINIT static void Deinitializer() {
     log_debug("Library deinitialized!\n");
 }
-#if 0
-static const char *domain_state_str(uint8_t state) {
-    switch (state) {
-        case VIR_DOMAIN_NOSTATE:     return "nostate";
-        case VIR_DOMAIN_RUNNING:     return "running";
-        case VIR_DOMAIN_BLOCKED:     return "blocked";
-        case VIR_DOMAIN_PAUSED:      return "paused";
-        case VIR_DOMAIN_SHUTDOWN:    return "shutdown";
-        case VIR_DOMAIN_SHUTOFF:     return "shutoff";
-        case VIR_DOMAIN_CRASHED:     return "crashed";
-        case VIR_DOMAIN_PMSUSPENDED: return "pmsuspended";
-        default:                     return "unknown";
-    }
-}
-void print_domain_info(const struct domain_t *d) {
-    if (!d) return;
-    printf("=== Domain Info ===\n");
-    printf("UUID    : %s\n", d->uuid);
-    printf("State   : %u (%s)\n", d->state, domain_state_str(d->state));
-    printf("Desc    : %s\n", d->desc[0] ? d->desc : "(none)");
-    printf("vCPUs   : %u / %u\n", d->curcpu, d->maxcpu);
-    printf("Memory  : %u / %u KiB\n", d->curmem, d->maxmem);
-    printf("CPU Time: %llu ns\n", (unsigned long long)d->cputime);
-    printf("last: virtio=%s, ide=%s, sata=%s\n", d->last_virtio, d->last_ide, d->last_sata);
-
-    printf("\n--- Disks ---\n");
-    for (int i = 0; i < MAX_DISKS; i++) {
-        /* Stop when we hit an unpopulated slot */
-        if (d->disks[i].device[0] == '\0' && d->disks[i].dev[0] == '\0') {
-            break;
-        }
-        printf("[%d] device=%s type=%s bus=%s dev=%s vol=%s\n",
-               i,
-               d->disks[i].device,
-               d->disks[i].type,
-               d->disks[i].bus,
-               d->disks[i].dev,
-               d->disks[i].vol[0] ? d->disks[i].vol : "(empty)");
-        if (d->disks[i].xml[0] != '\0') {
-            printf("    XML:\n%s\n", d->disks[i].xml);
-        }
-    }
-
-    printf("\n--- Network Interfaces ---\n");
-    for (int i = 0; i < MAX_NETS; i++) {
-        if (d->nets[i].type[0] == '\0' && d->nets[i].mac[0] == '\0') {
-            break;
-        }
-        printf("[%d] type=%s dev=%s model=%s mac=%s\n",
-               i,
-               d->nets[i].type,
-               d->nets[i].dev[0] ? d->nets[i].dev : "(offline)",
-               d->nets[i].model[0] ? d->nets[i].model : "(default)",
-               d->nets[i].mac);
-        if (d->nets[i].xml[0] != '\0') {
-            printf("    XML:\n%s\n", d->nets[i].xml);
-        }
-    }
-}
-int main(int argc, char *argv[]) {
-    (void)argc;(void)argv;
-    if (!init_virt()) { return 2; }
-    fprintf(stderr, "domain_t len = %d\n", (int)sizeof(struct domain_t));
-    const char *uuid="8f29253e-a475-448a-9856-fa69606d45ba";
-    const char *uri="qemu+ssh://root@192.168.169.1:60022/system";
-    struct virt_ctx ctx;
-    if (!virt_ctx_init(&ctx, uri, uuid)) { return -2; }
-    struct domain_t out = {};
-    int ret_val = get_domain_info(&ctx, &out);
-    virt_ctx_cleanup(&ctx);
-    fprintf(stderr, "ret=%d\n", ret_val);
-    print_domain_info(&out);
-}
-#endif

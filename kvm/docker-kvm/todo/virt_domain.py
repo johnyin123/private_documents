@@ -4,25 +4,20 @@
 import ctypes, sys, json
 
 VIR_UUID_STRING_BUFLEN = 37
-MAX_DISKS       = 32
+MAX_DISKS       = 16
 MAX_NETS        = 4
 DESC_LEN        = 256
-DISK_DEVICE_LEN = 16
-DISK_TYPE_LEN   = 16
-DISK_BUS_LEN    = 16
 DISK_DEV_LEN    = 4
 DISK_VOL_LEN    = 256
-NET_TYPE_LEN    = 16
 NET_DEV_LEN     = 16
-NET_MODEL_LEN   = 16
 NET_MAC_LEN     = 24
-DEV_XML_LEN     = 1024
+DEV_XML_LEN     = 512
 
 class DiskInfo(ctypes.Structure):
     _fields_ = [
-        ("device", ctypes.c_char * DISK_DEVICE_LEN),
-        ("type",   ctypes.c_char * DISK_TYPE_LEN),
-        ("bus",    ctypes.c_char * DISK_BUS_LEN),
+        ("device", ctypes.c_uint8),
+        ("type",   ctypes.c_uint8),
+        ("bus",    ctypes.c_uint8),
         ("dev",    ctypes.c_char * DISK_DEV_LEN),
         ("vol",    ctypes.c_char * DISK_VOL_LEN),
         ("xml",    ctypes.c_char * DEV_XML_LEN),
@@ -30,9 +25,9 @@ class DiskInfo(ctypes.Structure):
 
 class NetInfo(ctypes.Structure):
     _fields_ = [
-        ("type",  ctypes.c_char * NET_TYPE_LEN),
+        ("type",  ctypes.c_uint8),
+        ("model", ctypes.c_uint8),
         ("dev",   ctypes.c_char * NET_DEV_LEN),
-        ("model", ctypes.c_char * NET_MODEL_LEN),
         ("mac",   ctypes.c_char * NET_MAC_LEN),
         ("xml",   ctypes.c_char * DEV_XML_LEN),
     ]
@@ -56,16 +51,15 @@ def ctypes_to_python(val, field_type=None):
 class DomainT(ctypes.Structure):
     _fields_ = [
         ("uuid",        ctypes.c_char * VIR_UUID_STRING_BUFLEN),
-        ("state",       ctypes.c_uint8),
         ("desc",        ctypes.c_char * DESC_LEN),
-        ("curcpu",      ctypes.c_uint32),
-        ("maxcpu",      ctypes.c_uint32),
+        ("state",       ctypes.c_uint8),
+        ("curcpu",      ctypes.c_uint16),
+        ("maxcpu",      ctypes.c_uint16),
         ("curmem",      ctypes.c_uint32),
         ("maxmem",      ctypes.c_uint32),
-        ("cputime",     ctypes.c_uint64),
-        ("last_virtio", ctypes.c_char * 4),
-        ("last_ide",    ctypes.c_char * 4),
-        ("last_sata",   ctypes.c_char * 4),
+        ("last_virtio", ctypes.c_char * DISK_DEV_LEN),
+        ("last_ide",    ctypes.c_char * DISK_DEV_LEN),
+        ("last_sata",   ctypes.c_char * DISK_DEV_LEN),
         ("disk_count",  ctypes.c_uint8),
         ("disks",       DiskInfo * MAX_DISKS),
         ("net_count",   ctypes.c_uint8),
@@ -88,6 +82,7 @@ lib.libvirt_domain.restype  = ctypes.c_int
 def main():
     uuid="8f29253e-a475-448a-9856-fa69606d45ba"
     uri="qemu+ssh://root@192.168.169.1:60022/system"
+    print(f'=======DomainT Len = {ctypes.sizeof(DomainT)}')
     out = DomainT()
     if lib.libvirt_domain(uri.encode("utf-8"), uuid.encode("utf-8"), ctypes.byref(out)) != 0:
         print("Failed to get domain info")
