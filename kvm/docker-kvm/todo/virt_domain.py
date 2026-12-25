@@ -64,6 +64,10 @@ class NetInfo(ctypes.Structure):
     ]
 
 def ctypes_to_python(val, field_type=None):
+    if isinstance(val, StrView):
+        if not val.ptr or val.len == 0:
+            return ""
+        return ctypes.string_at(val.ptr, val.len).decode("utf-8", errors="replace")
     # 1. Nested ctypes.Structure -> dict
     if isinstance(val, ctypes.Structure):
         return {name: ctypes_to_python(getattr(val, name), ftype) for name, ftype in val._fields_}
