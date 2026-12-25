@@ -3,6 +3,8 @@ EXE     ?=libvirt_domain.so
 CFLAGS  +=-DBUILDING_LIBRARY
 CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-loops
 CFLAGS  +=-ffunction-sections -fdata-sections
+# not export static link libs funcs
+LDFLAGS +=-Wl,--exclude-libs,ALL
 LDFLAGS +=-shared
 LDFLAGS +=-lxml2 -lm
 LIBFLAGS+=`pkg-config --libs libvirt`

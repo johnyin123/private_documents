@@ -17,6 +17,16 @@ VM_IPADDR_LEN   = 20
 VM_GATEWAY_LEN  = 16
 VM_CREATER_LEN  = 16
 
+class VirtCtx(ctypes.Structure):
+    _fields_ = [
+        ("virt_conn", ctypes.c_void_p),
+        ("domain",    ctypes.c_void_p),
+        ("uuid",      ctypes.c_char * VIR_UUID_STRING_BUFLEN),
+    ]
+    @property
+    def uuid_str(self) -> str:
+        return self.uuid.decode("utf-8", errors="replace")
+
 class DiskInfo(ctypes.Structure):
     _fields_ = [
         ("device", ctypes.c_uint8),
@@ -89,17 +99,35 @@ class DomainT(ctypes.Structure):
 
 # Load shared library and bind signatures
 lib = ctypes.CDLL("./libvirt_domain.so")
-lib.libvirt_domain.argtypes = [ ctypes.c_char_p, ctypes.c_char_p, ctypes.POINTER(DomainT)]
-lib.libvirt_domain.restype  = ctypes.c_int
+lib.get_domain_info.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(DomainT)]
+lib.get_domain_info.restype  = ctypes.c_int
+lib.init_virt.argtypes = []
+lib.init_virt.restype = ctypes.c_bool
+lib.guest_is_runningargtypes = [ ctypes.POINTER(VirtCtx) ]
+lib.guest_is_running.restype = ctypes.c_bool
+lib.virt_ctx_cleanup.argtypes = [ctypes.POINTER(VirtCtx)]
+lib.virt_ctx_cleanup.restype = None
+lib.virt_ctx_init.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p, ctypes.c_char_p ]
+lib.virt_ctx_init.restype = ctypes.c_bool
+lib.virt_attach.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
+lib.virt_attach.restype = ctypes.c_bool
+lib.refresh_all_pool.argtypes = [ ctypes.POINTER(VirtCtx) ]
+lib.refresh_all_pool.restype = None
 
 def main():
+    print(f'=======DomainT Len = {ctypes.sizeof(DomainT)}')
     uuid="8f29253e-a475-448a-9856-fa69606d45ba"
     uri="qemu+ssh://root@192.168.169.1:60022/system"
-    print(f'=======DomainT Len = {ctypes.sizeof(DomainT)}')
+    ctx = VirtCtx()
     out = DomainT()
-    if lib.libvirt_domain(uri.encode("utf-8"), uuid.encode("utf-8"), ctypes.byref(out)) != 0:
+    lib.init_virt()
+    if not lib.virt_ctx_init(ctypes.byref(ctx), uri.encode("utf-8"), uuid.encode("utf-8")):
+        print("Failed ctx init")
+        sys.exit(1)
+    if lib.get_domain_info(ctypes.byref(ctx), ctypes.byref(out)) != 0:
         print("Failed to get domain info")
         sys.exit(1)
+    lib.virt_ctx_cleanup(ctypes.byref(ctx));
     print(json.dumps(out.to_dict(), indent=2))
     print(datetime.fromtimestamp(out.meta.vm_create).strftime("%Y-%m-%d %H:%M:%S"))
 

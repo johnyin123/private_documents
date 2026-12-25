@@ -4,6 +4,10 @@
 extern "C" {
 #endif
 
+#ifdef HAVE_CONFIG_H
+#  include "config.h"
+#endif
+
 #if defined(_WIN32) || defined(__WIN32__) || defined(__CYGWIN__)
     #define LIB_INIT
     #define LIB_DEINIT
@@ -75,7 +79,7 @@ struct domain_t {
         char xml[DEV_XML_LEN];
     } nets[MAX_NETS];
 };
-EXPORT_API int libvirt_domain(const char *uri, const char *uuid, struct domain_t *out);
+EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out);
 
 #ifdef __cplusplus
 }

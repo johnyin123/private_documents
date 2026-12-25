@@ -61,10 +61,9 @@ static void pick_next_dev(uint32_t mask, const char *prefix, int max_devs, char 
     }
     out[0] = '\0';
 }
-int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
+EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
     if (!ctx || !ctx->domain || !out) { return -1; }
-    int ret_val = 0;
-    int len;
+    int len, ret_val = 0;
     char buf[64];
     memset(out, 0, sizeof(*out));
     virDomainInfo info;
@@ -141,18 +140,10 @@ out_xml_doc:
     xmlFreeDoc(xml_doc);
     return ret_val;
 }
-EXPORT_API int libvirt_domain(const char *uri, const char *uuid, struct domain_t *out) {
-    struct virt_ctx ctx;
-    if (!virt_ctx_init(&ctx, uri, uuid)) { return -1; }
-    int ret_val = get_domain_info(&ctx, out);
-    virt_ctx_cleanup(&ctx);
-    return ret_val;
-}
 LIB_INIT static void Initializer() {
     const char* env_val = getenv("TRACE");
     if(env_val) g_env.trace_level = atoi(env_val);
     log_debug("Library initialized!\n");
-    if (!init_virt()) { log_error("init_virt failed"); }
 }
 LIB_DEINIT static void Deinitializer() {
     log_debug("Library deinitialized!\n");
