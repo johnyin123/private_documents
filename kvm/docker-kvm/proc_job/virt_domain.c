@@ -3,6 +3,7 @@
 #include <libxml/parser.h>
 #include <libxml/xpath.h>
 #include <libxml/xmlsave.h>
+#include <stdlib.h>
 #include "utils.h"
 #include "virt_oper.h"
 static str_view_t dump_node_xml(xmlNodePtr node) {
