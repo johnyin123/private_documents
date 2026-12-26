@@ -1,10 +1,9 @@
-#define G_ENV_DEF
-#include "global.h"
 #include <time.h>
 #include <libvirt/libvirt.h>
 #include <libxml/parser.h>
 #include <libxml/xpath.h>
 #include <libxml/xmlsave.h>
+#include "utils.h"
 #include "virt_oper.h"
 static str_view_t dump_node_xml(xmlNodePtr node) {
     str_view_t view = { NULL, 0 };
@@ -56,7 +55,7 @@ static void pick_next_dev(uint32_t mask, const char *prefix, int max_devs, char 
     for (int i = 0; i < max_devs; i++) {
         if ((mask & (1U << i)) == 0) {
             int n = snprintf(out, DISK_DEV_LEN, "%s%c", prefix, 'a' + i);
-            if (n <= 0 || (size_t)n >= DISK_DEV_LEN) { log_error("pick_next_dev STR_CPY ERROR"); }
+            if (n <= 0 || (size_t)n >= DISK_DEV_LEN) { log_error("pick_next_dev snprintf ERROR"); }
             return;
         }
     }
@@ -150,12 +149,4 @@ EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
     if (nets_obj) { xmlXPathFreeObject(nets_obj); }
     xmlXPathFreeContext(xml_ctx);
     return 0;
-}
-LIB_INIT static void Initializer() {
-    const char* env_val = getenv("TRACE");
-    if(env_val) g_env.trace_level = atoi(env_val);
-    log_debug("Library initialized!\n");
-}
-LIB_DEINIT static void Deinitializer() {
-    log_debug("Library deinitialized!\n");
 }

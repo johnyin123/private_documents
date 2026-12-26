@@ -1,10 +1,12 @@
 CROSS_COMPILE=aarch64-linux-gnu-
 EXE     ?=proc_job.aarch64
-SRC      =proc_job.c fcgiutils.c virt_oper.c
+SRC      =proc_job.c fcgiutils.c virt_oper.c virt_domain.c const.c
 CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-loops
 CFLAGS  +=-ffunction-sections -fdata-sections
 LDFLAGS +=-Wl,--gc-sections
 LDFLAGS +=-lfcgi
 LIBFLAGS+=`pkg-config --libs libvirt`
+LIBFLAGS+=`pkg-config --libs libxml-2.0`
+INC_PATH+=`pkg-config --cflags libxml-2.0`
 INC_PATH+=-I./mylibs.linux-aarch64/include
 LIB_PATH+=-L./mylibs.linux-aarch64/lib
