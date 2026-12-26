@@ -1,5 +1,6 @@
 #include <time.h>
 #include <libvirt/libvirt.h>
+#include <libvirt/virterror.h>
 #include <libxml/parser.h>
 #include <libxml/xpath.h>
 #include <libxml/xmlsave.h>
@@ -67,18 +68,18 @@ EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
     str_view_t buf;
     *out = (struct domain_t){0};
     virDomainInfo info;
-    if (virDomainGetInfo(ctx->domain, &info) == 0) {
+    if (virDomainGetInfo((virDomainPtr)ctx->domain, &info) == 0) {
         out->state   = info.state;
         out->curcpu  = info.nrVirtCpu;
         out->curmem  = (uint32_t)info.memory;
         out->maxmem  = (uint32_t)info.maxMem;
     }
-    char *xml_desc = virDomainGetXMLDesc(ctx->domain, VIR_DOMAIN_XML_SECURE);
+    char *xml_desc = virDomainGetXMLDesc((virDomainPtr)ctx->domain, VIR_DOMAIN_XML_SECURE);
     if (!xml_desc) { return -2; }
     ctx->xml_doc = xmlReadMemory(xml_desc, (int)strlen(xml_desc), "domain.xml", NULL, 0);
     free(xml_desc);
     if (!ctx->xml_doc) { return -3; };
-    xmlXPathContextPtr xml_ctx = xmlXPathNewContext(ctx->xml_doc);
+    xmlXPathContextPtr xml_ctx = xmlXPathNewContext((xmlDocPtr)ctx->xml_doc);
     if (!xml_ctx) { return -4; }
     //xmlXPathRegisterNs(xml_ctx, BAD_CAST "mdconfig", BAD_CAST "urn:iso-meta");
     out->meta.vm_ipaddr = xpath_get_view(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/*[local-name()='vm_ipaddr']");

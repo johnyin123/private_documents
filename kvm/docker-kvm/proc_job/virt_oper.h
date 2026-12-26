@@ -30,14 +30,15 @@ extern "C" {
     #error "Unknown compiler or operating system"
 #endif
 
-#include <libvirt/libvirt.h>
-#include <libvirt/virterror.h>
-#include <libxml/parser.h>
+#include <stdint.h>
 #include <stdbool.h>
+#ifndef VIR_UUID_STRING_BUFLEN
+#define VIR_UUID_STRING_BUFLEN (36+1)
+#endif
 struct virt_ctx {
-    virConnectPtr virt_conn;
-    virDomainPtr domain;
-    xmlDocPtr xml_doc;
+    void *virt_conn;
+    void *domain;
+    void *xml_doc;
     char uuid[VIR_UUID_STRING_BUFLEN];
 };
 EXPORT_API bool init_virt();
@@ -51,8 +52,6 @@ EXPORT_API void refresh_all_pool(struct virt_ctx *ctx);
 #define MAX_NETS        4
 #define DISK_DEV_LEN    4
 #include "const.h"
-#include <stdint.h>
-#include <libvirt/libvirt.h>
 typedef struct { const char *ptr; size_t len; } str_view_t;
 struct domain_t {
     str_view_t uuid;

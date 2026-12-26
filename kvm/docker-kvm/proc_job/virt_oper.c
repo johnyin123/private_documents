@@ -1,7 +1,22 @@
 #include "virt_oper.h"
 #include "utils.h"
+#include <libvirt/libvirt.h>
+#include <libvirt/virterror.h>
+#include <libxml/parser.h>
 #include <string.h>
-
+#ifdef BUILDING_LIBRARY
+#include <stdlib.h>
+int log_level = LOG_ERR;
+const int *trace_level = &log_level;
+LIB_INIT static void Initializer() {
+    const char* env_val = getenv("TRACE");
+    if(env_val) log_level = atoi(env_val);
+    log_debug("Library initialized!\n");
+}
+LIB_DEINIT static void Deinitializer() {
+    log_debug("Library deinitialized!\n");
+}
+#endif
 static void virt_error_cb(void *userdata, virErrorPtr err) {
     (void)userdata;
     if (!err || err->level == VIR_ERR_NONE) { return; }
@@ -16,13 +31,13 @@ EXPORT_API bool init_virt() {
 EXPORT_API bool guest_is_running(struct virt_ctx *ctx) {
     if (!ctx || !ctx->domain ) return false;
     int state = 0, reason = 0;
-    if (virDomainGetState(ctx->domain, &state, &reason, 0) < 0) { return false; }
+    if (virDomainGetState((virDomainPtr)ctx->domain, &state, &reason, 0) < 0) { return false; }
     return state == VIR_DOMAIN_RUNNING || state == VIR_DOMAIN_PAUSED;
 }
 EXPORT_API void virt_ctx_cleanup(struct virt_ctx *ctx) {
-    if (ctx->xml_doc) { xmlFreeDoc(ctx->xml_doc); }
-    if (ctx->domain) { virDomainFree(ctx->domain); }
-    if (ctx->virt_conn) { virConnectClose(ctx->virt_conn); }
+    if (ctx->xml_doc) { xmlFreeDoc((xmlDocPtr)ctx->xml_doc); }
+    if (ctx->domain) { virDomainFree((virDomainPtr)ctx->domain); }
+    if (ctx->virt_conn) { virConnectClose((virConnectPtr)ctx->virt_conn); }
 }
 EXPORT_API bool virt_ctx_init(struct virt_ctx *ctx, const char *uri, const char *uuid) {
     if (!uri || !ctx) { return false; }
@@ -30,7 +45,7 @@ EXPORT_API bool virt_ctx_init(struct virt_ctx *ctx, const char *uri, const char 
     if ((ctx->virt_conn = virConnectOpen(uri)) == NULL) { return false; }
     if (uuid) {
         STR_CPY(ctx->uuid, sizeof(ctx->uuid), uuid);
-        if ((ctx->domain = virDomainLookupByUUIDString(ctx->virt_conn, uuid)) == NULL) {
+        if ((ctx->domain = virDomainLookupByUUIDString((virConnectPtr)ctx->virt_conn, uuid)) == NULL) {
             log_error("virt_ctx_init %s, %s", uuid, virGetLastErrorMessage());
             return false;
         }
@@ -41,7 +56,7 @@ EXPORT_API bool virt_attach(struct virt_ctx *ctx, const char *xml) {
     if (!ctx || !ctx->domain || !xml) return false;
     unsigned int flags = VIR_DOMAIN_AFFECT_CONFIG;
     if (guest_is_running(ctx)) { flags |= VIR_DOMAIN_AFFECT_LIVE; }
-    if (virDomainAttachDeviceFlags(ctx->domain, xml, flags) < 0) {
+    if (virDomainAttachDeviceFlags((virDomainPtr)ctx->domain, xml, flags) < 0) {
         log_error("virt_attach %s, %s", xml, virGetLastErrorMessage());
         return false;
     }
@@ -51,7 +66,7 @@ EXPORT_API bool virt_attach(struct virt_ctx *ctx, const char *xml) {
 EXPORT_API void refresh_all_pool(struct virt_ctx *ctx) {
     if (!ctx || !ctx->virt_conn) return;
     virStoragePoolPtr *pools = NULL;
-    int num_pools = virConnectListAllStoragePools(ctx->virt_conn, &pools, 0);
+    int num_pools = virConnectListAllStoragePools((virConnectPtr)ctx->virt_conn, &pools, 0);
     if (num_pools < 0) { log_error("list storage pools: %s", virGetLastErrorMessage()); return; }
     for (int i = 0; i < num_pools; i++) {
         virStoragePoolPtr pool = pools[i];
