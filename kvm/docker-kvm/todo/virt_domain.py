@@ -23,6 +23,7 @@ class VirtCtx(ctypes.Structure):
     _fields_ = [
         ("virt_conn", ctypes.c_void_p),
         ("domain",    ctypes.c_void_p),
+        ("xml_doc",   ctypes.c_void_p),
         ("uuid",      ctypes.c_char * VIR_UUID_STRING_BUFLEN),
     ]
     @property
@@ -80,7 +81,6 @@ def ctypes_to_python(val, field_type=None):
 
 class DomainT(ctypes.Structure):
     _fields_ = [
-        ("xml_doc",     ctypes.c_void_p),  # xmlDocPtr
         ("uuid",        StrView),
         ("desc",        StrView),
         ("state",       ctypes.c_uint8),
@@ -100,7 +100,7 @@ class DomainT(ctypes.Structure):
     ]
     def to_dict(self) -> dict:
         data = ctypes_to_python(self)
-        data.pop('xml_doc', None)
+        # data.pop('xml_doc', None)
         # Replace 'disks' and 'disk_count' with your actual field names
         if "disks" in data and "disk_count" in data:
             data["disks"] = data["disks"][: data["disk_count"]]
@@ -139,9 +139,14 @@ def virt_session(uri: str, uuid: str | None = None):
 
 def main():
     lib.init_virt()
-    print(f'=======DomainT Len = {ctypes.sizeof(DomainT)}')
-    uuid="418a924e-df40-47dc-98ac-7b95cf832afe"
+    print(f'DomainT Len = {ctypes.sizeof(DomainT)}')
+    uuid=""
     uri="qemu+ssh://johnyin@192.168.169.1:60022/system"
+    if len(sys.argv) == 2:
+        uuid = sys.argv[1]
+    else:
+        print(f'{sys.argv[0]} <uuid>')
+        sys.exit(1)
     out = DomainT()
     with virt_session(uri, uuid) as ctx:
         if lib.get_domain_info(ctypes.byref(ctx), ctypes.byref(out)) != 0:
@@ -152,4 +157,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

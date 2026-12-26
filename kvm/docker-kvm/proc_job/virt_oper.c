@@ -5,7 +5,7 @@
 static void virt_error_cb(void *userdata, virErrorPtr err) {
     (void)userdata;
     if (!err || err->level == VIR_ERR_NONE) { return; }
-    log_error("libvirt [%d/%d]: %s", err->domain, err->code, err->message ? err->message : "unknown error");
+    log_error("****libvirt [%d/%d]: %s", err->domain, err->code, err->message ? err->message : "unknown error");
 }
 EXPORT_API bool init_virt() {
     if (virInitialize() < 0) { log_error("libvirt init failed"); return false; }
@@ -20,33 +20,36 @@ EXPORT_API bool guest_is_running(struct virt_ctx *ctx) {
     return state == VIR_DOMAIN_RUNNING || state == VIR_DOMAIN_PAUSED;
 }
 EXPORT_API void virt_ctx_cleanup(struct virt_ctx *ctx) {
+    if (ctx->xml_doc) { xmlFreeDoc(ctx->xml_doc); }
     if (ctx->domain) { virDomainFree(ctx->domain); }
     if (ctx->virt_conn) { virConnectClose(ctx->virt_conn); }
 }
 EXPORT_API bool virt_ctx_init(struct virt_ctx *ctx, const char *uri, const char *uuid) {
+    if (!uri || !ctx) { return false; }
     *ctx = (struct virt_ctx){0};
-    if ((ctx->virt_conn = virConnectOpen(uri)) == NULL) {
-        return false;
-    }
+    if ((ctx->virt_conn = virConnectOpen(uri)) == NULL) { return false; }
     if (uuid) {
         STR_CPY(ctx->uuid, sizeof(ctx->uuid), uuid);
         if ((ctx->domain = virDomainLookupByUUIDString(ctx->virt_conn, uuid)) == NULL) {
+            log_error("virt_ctx_init %s, %s", uuid, virGetLastErrorMessage());
             return false;
         }
     }
     return true;
 }
 EXPORT_API bool virt_attach(struct virt_ctx *ctx, const char *xml) {
-    if (!ctx || !ctx->domain) return false;
+    if (!ctx || !ctx->domain || !xml) return false;
     unsigned int flags = VIR_DOMAIN_AFFECT_CONFIG;
     if (guest_is_running(ctx)) { flags |= VIR_DOMAIN_AFFECT_LIVE; }
     if (virDomainAttachDeviceFlags(ctx->domain, xml, flags) < 0) {
+        log_error("virt_attach %s, %s", xml, virGetLastErrorMessage());
         return false;
     }
     return true;
 }
 #include <stdlib.h>
 EXPORT_API void refresh_all_pool(struct virt_ctx *ctx) {
+    if (!ctx || !ctx->virt_conn) return;
     virStoragePoolPtr *pools = NULL;
     int num_pools = virConnectListAllStoragePools(ctx->virt_conn, &pools, 0);
     if (num_pools < 0) { log_error("list storage pools: %s", virGetLastErrorMessage()); return; }

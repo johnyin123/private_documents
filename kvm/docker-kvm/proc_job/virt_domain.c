@@ -6,7 +6,6 @@
 #include <libxml/xpath.h>
 #include <libxml/xmlsave.h>
 #include "virt_oper.h"
-#include "virt_domain.h"
 static str_view_t dump_node_xml(xmlNodePtr node) {
     str_view_t view = { NULL, 0 };
     if (!node) { return view; }
@@ -64,9 +63,9 @@ static void pick_next_dev(uint32_t mask, const char *prefix, int max_devs, char 
     out[0] = '\0';
 }
 EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
-    if (!ctx || !ctx->domain || !out) { return -1; }
+    if (!ctx || !ctx->domain || !out || ctx->xml_doc) { return -1; }
     str_view_t buf;
-    memset(out, 0, sizeof(*out));
+    *out = (struct domain_t){0};
     virDomainInfo info;
     if (virDomainGetInfo(ctx->domain, &info) == 0) {
         out->state   = info.state;
@@ -76,10 +75,10 @@ EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
     }
     char *xml_desc = virDomainGetXMLDesc(ctx->domain, VIR_DOMAIN_XML_SECURE);
     if (!xml_desc) { return -2; }
-    out->xml_doc = xmlReadMemory(xml_desc, (int)strlen(xml_desc), "domain.xml", NULL, 0);
+    ctx->xml_doc = xmlReadMemory(xml_desc, (int)strlen(xml_desc), "domain.xml", NULL, 0);
     free(xml_desc);
-    if (!out->xml_doc) { return -3; };
-    xmlXPathContextPtr xml_ctx = xmlXPathNewContext(out->xml_doc);
+    if (!ctx->xml_doc) { return -3; };
+    xmlXPathContextPtr xml_ctx = xmlXPathNewContext(ctx->xml_doc);
     if (!xml_ctx) { return -4; }
     //xmlXPathRegisterNs(xml_ctx, BAD_CAST "mdconfig", BAD_CAST "urn:iso-meta");
     out->meta.vm_ipaddr = xpath_get_view(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/*[local-name()='vm_ipaddr']");
@@ -151,9 +150,6 @@ EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
     if (nets_obj) { xmlXPathFreeObject(nets_obj); }
     xmlXPathFreeContext(xml_ctx);
     return 0;
-}
-EXPORT_API void free_domain_info(struct domain_t *out) {
-    if (out->xml_doc) { xmlFreeDoc(out->xml_doc); }
 }
 LIB_INIT static void Initializer() {
     const char* env_val = getenv("TRACE");

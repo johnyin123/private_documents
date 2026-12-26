@@ -5,6 +5,8 @@ CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-l
 CFLAGS  +=-ffunction-sections -fdata-sections
 LDFLAGS +=-Wl,--gc-sections
 LDFLAGS +=-lfcgi
+LDFLAGS +=`pkg-config --libs libxml-2.0`
 LIBFLAGS+=`pkg-config --libs libvirt`
+INC_PATH+=`pkg-config --cflags libxml-2.0`
 INC_PATH+=-I./mylibs.linux-x86_64/include
 LIB_PATH+=-L./mylibs.linux-x86_64/lib

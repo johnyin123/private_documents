@@ -1,5 +1,4 @@
 #include "virt_oper.h"
-#include "virt_domain.h"
 #include "const.h"
 #include <stdio.h>
 #include <time.h>
@@ -52,15 +51,15 @@ void print_domain_info(const struct domain_t *d) {
 int main(int argc, char *argv[]) {
     (void)argc;(void)argv;
     fprintf(stderr, "domain_t len = %d\n", (int)sizeof(struct domain_t));
-    const char *uuid="8f29253e-a475-448a-9856-fa69606d45ba";
+    if (argc != 2) { fprintf(stderr, "%s <uuid>\n", argv[0]); return -1; }
+    const char *uuid=argv[1];
     const char *uri="qemu+ssh://root@192.168.169.1:60022/system";
     struct virt_ctx ctx;
     struct domain_t out = {};
     init_virt();
     if (!virt_ctx_init(&ctx, uri, uuid)) { return -1; }
     int ret_val = get_domain_info(&ctx, &out);
-    virt_ctx_cleanup(&ctx);
     fprintf(stderr, "ret=%d\n", ret_val);
     print_domain_info(&out);
-    free_domain_info(&out);
+    virt_ctx_cleanup(&ctx);
 }
