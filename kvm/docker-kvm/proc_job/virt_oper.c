@@ -28,6 +28,9 @@ EXPORT_API bool init_virt() {
     if (virEventRegisterDefaultImpl() < 0) { log_error("libvirt register evloop: %s", virGetLastErrorMessage()); return false; }
     return true;
 }
+EXPORT_API const char *virt_strerror() {
+    return virGetLastErrorMessage();
+}
 EXPORT_API bool guest_is_running(struct virt_ctx *ctx) {
     if (!ctx || !ctx->domain ) return false;
     int state = 0, reason = 0;

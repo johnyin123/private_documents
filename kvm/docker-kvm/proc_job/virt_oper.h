@@ -42,6 +42,7 @@ struct virt_ctx {
     char uuid[VIR_UUID_STRING_BUFLEN];
 };
 EXPORT_API bool init_virt();
+EXPORT_API const char *virt_strerror();
 EXPORT_API bool guest_is_running(struct virt_ctx *ctx);
 EXPORT_API bool virt_ctx_init(struct virt_ctx *ctx, const char *uri, const char *uuid);
 EXPORT_API void virt_ctx_cleanup(struct virt_ctx *ctx);

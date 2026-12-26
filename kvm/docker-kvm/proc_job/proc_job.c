@@ -8,7 +8,6 @@
 #include <poll.h>
 #include <errno.h>
 #include <sys/wait.h>
-#include <libvirt/virterror.h>
 
 #define RESPONSE_ERROR(r, c, name, msg)    SEND_RESPONSE((r), (c), MIME_JSON, "{\"result\":\"ERR\",\"code\":%d,\"name\":\"%s\",\"desc\":\"%s\"}", c, name, msg)
 #define SEND_ERR(r, c, name, msg)          ({ int _result; log_error("fcgi %s", msg); _result = FCGX_FPrintF((r)->out, "{\"result\":\"ERR\",\"code\":%d,\"name\":\"%s\",\"desc\":\"%s\"}", c, name, msg); _result; })
@@ -129,10 +128,10 @@ static int execute_job(FCGX_Request *req, const char *vm_uuid) {
         const char *uri = env_store_get(&env, "URL");
         if (!uri) { return SEND_ERR(req, 998, "PROC", "env uri nofound"); }
         struct virt_ctx ctx;
-        if (!virt_ctx_init(&ctx, uri, vm_uuid)) { return SEND_ERR(req, 998, "virt_ctx_init failed", virGetLastErrorMessage()); }
+        if (!virt_ctx_init(&ctx, uri, vm_uuid)) { return SEND_ERR(req, 998, "virt_ctx_init failed", virt_strerror()); }
         ret = virt_attach(&ctx, buffer);
         virt_ctx_cleanup(&ctx);
-        if (!ret) { return SEND_ERR(req, 998, "attach error", virGetLastErrorMessage()); }
+        if (!ret) { return SEND_ERR(req, 998, "attach error", virt_strerror()); }
         return SEND_OK(req, vm_uuid, "attach device ok, if live attach, maybe need reboot");
     }
     log_error("%s %swith exit code: %d", vm_uuid, timed_out ? "timeout ":"",  WEXITSTATUS(status));
