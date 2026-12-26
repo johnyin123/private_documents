@@ -4,9 +4,8 @@ SRC      =proc_job.c fcgiutils.c virt_oper.c virt_domain.c const.c
 CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-loops
 CFLAGS  +=-ffunction-sections -fdata-sections
 LDFLAGS +=-Wl,--gc-sections
-LDFLAGS +=-lfcgi
-LIBFLAGS+=`pkg-config --libs libvirt`
-LIBFLAGS+=`pkg-config --libs libxml-2.0`
-INC_PATH+=`pkg-config --cflags libxml-2.0`
+LDFLAGS +=-lfcgi -lvirt -lxml2
+INC_PATH+=-I/usr/include/libxml2
 INC_PATH+=-I./mylibs.linux-aarch64/include
-LIB_PATH+=-L./mylibs.linux-aarch64/lib
+# libvirt used libxml2, so LIB_PATH first use system libxml2
+LIB_PATH+=-L/usr/lib/aarch64-linux-gnu -L./mylibs.linux-aarch64/lib

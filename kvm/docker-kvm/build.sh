@@ -2,8 +2,10 @@
 set -o nounset -o pipefail -o errexit
 readonly DIRNAME="$(readlink -f "$(dirname "$0")")"
 source venv-full/bin/activate &>/dev/null || true
-# # apt -y install cython3 gcc-aarch64-linux-gnu gcc-14-aarch64-linux-gnu
-# apt -y install libpython3-dev:arm64 libvirt-dev:arm64 libwebsockets-dev:arm64
+# apt -y install cython3 gcc-aarch64-linux-gnu gcc-14-aarch64-linux-gnu
+# apt -y install libpython3-dev:arm64 libvirt-dev:arm64
+# apt -y install libc6:arm64 libvirt-dev:arm64 libxml2-dev:arm64 libcap-dev:arm64
+
 log() { echo "$(tput setaf 141)$*$(tput sgr0)" >&2; }
 SRC_DIR=${1:?$(echo "input source dir"; exit 1;)}
 CURR_DIR="$(pwd)"
