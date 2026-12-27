@@ -64,7 +64,8 @@ static void pick_next_dev(uint32_t mask, const char *prefix, int max_devs, char 
     out[0] = '\0';
 }
 EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
-    if (!ctx || !ctx->domain || !out || ctx->xml_doc) { return -1; }
+    if (!ctx || !ctx->domain || !out ) { return -1; }
+    if (ctx->xml_doc) { xmlFreeDoc((xmlDocPtr)ctx->xml_doc); ctx->xml_doc = NULL; }
     str_view_t buf;
     *out = (struct domain_t){0};
     virDomainInfo info;
