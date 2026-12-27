@@ -53,6 +53,7 @@ EXPORT_API void refresh_all_pool(struct virt_ctx *ctx);
 #define MAX_NETS        4
 #define DISK_DEV_LEN    4
 #include "const.h"
+#include <time.h>
 typedef struct { const char *ptr; size_t len; } str_view_t;
 struct domain_t {
     str_view_t uuid;

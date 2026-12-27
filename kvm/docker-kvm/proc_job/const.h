@@ -91,20 +91,23 @@ extern const char  *gfx_type_map[];
 enum gfx_type_t { S_GFX_TYPE(_ITEM) };
 #undef _ITEM
 
-#include <libvirt/libvirt.h>
+/*from virDomainState*/
 #define S_VM_STATE(X) \
-    X(nostate,     VIR_DOMAIN_NOSTATE) \
-    X(running,     VIR_DOMAIN_RUNNING) \
-    X(blocked,     VIR_DOMAIN_BLOCKED) \
-    X(paused,      VIR_DOMAIN_PAUSED) \
-    X(shutdown,    VIR_DOMAIN_SHUTDOWN) \
-    X(shutoff,     VIR_DOMAIN_SHUTOFF) \
-    X(crashed,     VIR_DOMAIN_CRASHED) \
-    X(pmsuspended, VIR_DOMAIN_PMSUSPENDED)
+    X(nostate,     0) \
+    X(running,     1) \
+    X(blocked,     2) \
+    X(paused,      3) \
+    X(shutdown,    4) \
+    X(shutoff,     5) \
+    X(crashed,     6) \
+    X(pmsuspended, 7)
 
 extern const size_t vm_state_map_len;
 extern const char  *vm_state_map[];
 #define VM_STATE_STR(c) (const char *)code2ptr((c), (const void **)vm_state_map, vm_state_map_len, "nostate")
+#define _ITEM(n, c)   VIR_DOMAIN_##c = c,
+enum vm_state_t { S_VM_STATE(_ITEM) };
+#undef _ITEM
 
 #ifdef __cplusplus
 }
