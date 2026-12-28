@@ -3,7 +3,6 @@ import flask, logging, libvirt, json
 import template, config, meta, utils, webutils
 from typing import Any, Iterable, Optional, Set, List, Tuple, Union, Dict, Generator
 from database import get_host, get_device, get_gold, get_iso, get_guest
-import vmmanager
 logger = logging.getLogger(__name__)
 
 def create(hostname:str)->str:

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import flask_app, flask, io, os, sys, json, logging, datetime, socket, binascii, time, shlex
-import vmmanager, config, template, utils, webutils, vm_attach, vm_create
+import vmmanager, config, template, utils, webutils, vm_attach, vm_create, vm_clone
 from database import get_host, get_device, get_gold, get_iso, get_guest, get_vars, db_reload_all
 logger = logging.getLogger(__name__)
 
@@ -43,6 +43,7 @@ class MyApp(object):
         app.add_url_rule('/tpl/gold/<string:arch>', view_func=self.tpl_gold, methods=['GET'])
         app.add_url_rule('/tpl/device/<string:hostname>', view_func=self.tpl_device, methods=['GET'])
         app.add_url_rule('/vm/attach_device/<string:hostname>/<string:uuid>', view_func= vm_attach.attach_device, methods=['POST'])
+        app.add_url_rule('/vm/clone/<string:hostname>/<string:uuid>', view_func= vm_clone.clone, methods=['POST'])
         app.add_url_rule('/vm/create/<string:hostname>', view_func=vm_create.create, methods=['POST'])
 
         app.add_url_rule('/vm/<string:cmd>/<string:hostname>', view_func=self.exec_domain_cmd, methods=['GET', 'POST'])

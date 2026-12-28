@@ -114,6 +114,7 @@ static char *rewrite_domain_xml(const char *xml_str, const char *new_uuid, const
     return (char *)out_xml;
 }
 EXPORT_API int virt_clone(struct virt_ctx *ctx, const char *new_uuid) {
+    if (!ctx || !ctx->domain || !new_uuid ) { return -1; }
     int ret = -1, cloned = 0;
     struct domain_t out = {0};
     struct cloned_disk_t disks[MAX_DISKS] = {0};
