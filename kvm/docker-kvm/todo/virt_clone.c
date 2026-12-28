@@ -7,8 +7,18 @@
 #include <libxml/tree.h>
 #include "virt_oper.h"
 #include "utils.h"
-#define  NEW_DISK_FMT   "%.*s_%s_clone"
-// Helper: Clone a storage volume inside a libvirt storage pool
+#define VOL_PRE         3
+#define min(a,b) ((a) < (b) ? (a) : (b))
+#define  NEW_DISK_FMT   %.*s_%s.clone
+str_view_t get_filename(str_view_t path) {
+    if (path.ptr == NULL || path.len == 0) { return (str_view_t){ path.ptr, 0 }; }
+    for (size_t i = path.len; i > 0; i--) {
+        if (path.ptr[i - 1] == '/') {
+            return (str_view_t){ .ptr = &path.ptr[i], .len = path.len - i };
+        }
+    }
+    return path;
+}
 virStorageVolPtr clone_volume(virConnectPtr conn, const struct disk_t *disk, const char *new_uuid) {
     char buf[512];
     CPY_MEM_STR(buf, sizeof(buf), disk->vol.ptr, disk->vol.len);
@@ -16,7 +26,8 @@ virStorageVolPtr clone_volume(virConnectPtr conn, const struct disk_t *disk, con
     if (!src_vol) { return NULL; }
     virStoragePoolPtr pool = virStoragePoolLookupByVolume(src_vol);
     if (!pool) { virStorageVolFree(src_vol); return NULL; }
-    int n = snprintf(buf, sizeof(buf), "<volume><name>" XSTR(NEW_DISK_FMT) "</name><target><format type='%s'/></target></volume>", (int)disk->vol.len, disk->vol.ptr, new_uuid, DISK_FORMAT_STR(disk->fmt));
+    str_view_t newfile = get_filename(disk->vol);
+    int n = snprintf(buf, sizeof(buf), "<volume><name>" XSTR(NEW_DISK_FMT) "</name><target><format type='%s'/></target></volume>", (int)min(VOL_PRE, newfile.len), newfile.ptr, new_uuid, DISK_FORMAT_STR(disk->fmt));
     if (n <= 0 || (size_t)n >= sizeof(buf)) { log_error("clone_volume snprintf ERROR"); }
     virStorageVolPtr new_vol = virStorageVolCreateXMLFrom(pool, buf, src_vol, 0);
     virStoragePoolFree(pool);

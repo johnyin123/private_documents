@@ -58,8 +58,10 @@ int main(int argc, char *argv[]) {
     struct domain_t out = {};
     init_virt();
     if (!virt_ctx_init(&ctx, uri, uuid)) { return -1; }
-    int ret_val = get_domain_info(&ctx, &out);
+    // int ret_val = get_domain_info(&ctx, &out);
+    const char *new_uuid = "67ece265-1c95-4792-a179-0d4869636df7";
+    int ret_val = virt_clone(&ctx, new_uuid);
     fprintf(stderr, "ret=%d\n", ret_val);
-    print_domain_info(&out);
+    //print_domain_info(&out);
     virt_ctx_cleanup(&ctx);
 }
