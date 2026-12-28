@@ -1,8 +1,8 @@
+#include <stdarg.h>
 #include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <libxml/parser.h>
 #include <libxml/tree.h>
+#include <libxml/xpath.h>
 #include <libvirt/libvirt.h>
 #include "virt_oper.h"
 #include "utils.h"
@@ -16,20 +16,6 @@ static str_view_t get_filename(str_view_t path) {
         if (path.ptr[i - 1] == '/') { return (str_view_t){ .ptr = &path.ptr[i], .len = path.len - i }; }
     }
     return path;
-}
-static int has_attr(xmlNodePtr node, const char *attr, const char *expected) {
-    xmlChar *val = xmlGetProp(node, BAD_CAST attr);
-    int match = (val && xmlStrcmp(val, BAD_CAST expected) == 0);
-    if (val) xmlFree(val);
-    return match;
-}
-static xmlNodePtr find_child(xmlNodePtr parent, const char *name) {
-    for (xmlNodePtr cur = parent->children; cur; cur = cur->next) {
-        if (cur->type == XML_ELEMENT_NODE && xmlStrcmp(cur->name, BAD_CAST name) == 0) {
-            return cur;
-        }
-    }
-    return NULL;
 }
 static virStorageVolPtr clone_volume(virConnectPtr conn, const struct disk_t *disk, const char *new_uuid, char **out_new_path) {
     char buf[512];
@@ -58,58 +44,68 @@ static virStorageVolPtr clone_volume(virConnectPtr conn, const struct disk_t *di
     }
     return new_vol;
 }
-static int rewrite_devices(xmlNodePtr devices, const struct cloned_disk_t *disks, int count) {
-    for (xmlNodePtr dev = devices->children; dev; dev = dev->next) {
-        if (dev->type != XML_ELEMENT_NODE) continue;
-        if (xmlStrcmp(dev->name, BAD_CAST "disk") == 0 && has_attr(dev, "device", "disk")) {
-            xmlNodePtr src = find_child(dev, "source");
-            xmlChar *old_file = src ? xmlGetProp(src, BAD_CAST "file") : NULL;
-            if (!old_file) { return -1; }
-            size_t len = strlen((char *)old_file);
-            const char *new_path = NULL;
-            for (int i = 0; i < count; i++) {
-                if (disks[i].old_vol.len == len &&
-                    memcmp(disks[i].old_vol.ptr, old_file, len) == 0) {
-                    new_path = disks[i].new_path;
-                    break;
-                }
-            }
-            xmlFree(old_file);
-            if (!new_path) { return -2; }
-            xmlSetProp(src, BAD_CAST "file", BAD_CAST new_path);
-        } else if (xmlStrcmp(dev->name, BAD_CAST "interface") == 0) {
-            xmlNodePtr mac = find_child(dev, "mac");
-            if (mac) {
-                xmlUnlinkNode(mac);
-                xmlFreeNode(mac);
-            }
+static void xpath_set_content(xmlXPathContextPtr ctx, const char *expr, const char *fmt, ...) {
+    char buf[512];
+    va_list args;
+    va_start(args, fmt);
+    int n = vsnprintf(buf, sizeof(buf), fmt, args);
+    va_end(args);
+    if (n < 0 || (size_t)n >= sizeof(buf)) { return; }
+    xmlXPathObjectPtr obj = xmlXPathEvalExpression(BAD_CAST expr, ctx);
+    if (obj && obj->nodesetval) {
+        for (int i = 0; i < obj->nodesetval->nodeNr; i++) {
+            xmlNodeSetContent(obj->nodesetval->nodeTab[i], BAD_CAST buf);
         }
     }
-    return 0;
+    if (obj) xmlXPathFreeObject(obj);
 }
 static char *rewrite_domain_xml(const char *xml_str, const char *new_uuid, const struct cloned_disk_t *disks, int count) {
     xmlDocPtr doc = xmlReadMemory(xml_str, strlen(xml_str), "noname.xml", NULL, 0);
     if (!doc) { return NULL; }
-    xmlNodePtr root = xmlDocGetRootElement(doc);
-    for (xmlNodePtr cur = root ? root->children : NULL; cur; cur = cur->next) {
-        if (cur->type != XML_ELEMENT_NODE) continue;
-        if (xmlStrcmp(cur->name, BAD_CAST "name") == 0 ||
-            xmlStrcmp(cur->name, BAD_CAST "uuid") == 0) {
-            xmlNodeSetContent(cur, BAD_CAST new_uuid);
-        } else if (xmlStrcmp(cur->name, BAD_CAST "sysinfo") == 0 && has_attr(cur, "type", "smbios")) {
-            xmlNodePtr sys = find_child(cur, "system");
-            for (xmlNodePtr e = sys ? sys->children : NULL; e; e = e->next) {
-                if (e->type == XML_ELEMENT_NODE &&
-                    xmlStrcmp(e->name, BAD_CAST "entry") == 0 && has_attr(e, "name", "uuid")) {
-                    xmlNodeSetContent(e, BAD_CAST new_uuid);
+    xmlXPathContextPtr ctx = xmlXPathNewContext(doc);
+    if (!ctx) {
+        xmlFreeDoc(doc);
+        return NULL;
+    }
+    xpath_set_content(ctx, "/domain/name", "clone_vm_%s", new_uuid);
+    xpath_set_content(ctx, "/domain/uuid", "%s", new_uuid);
+    xpath_set_content(ctx, "/domain/description", "clone_%s", new_uuid);
+    xpath_set_content(ctx, "/domain/sysinfo[@type='smbios']/system/entry[@name='uuid']", "%s", new_uuid);
+    xmlXPathObjectPtr macs = xmlXPathEvalExpression(BAD_CAST "/domain/devices/interface/mac", ctx);
+    if (macs && macs->nodesetval) {
+        for (int i = 0; i < macs->nodesetval->nodeNr; i++) {
+            xmlNodePtr mac = macs->nodesetval->nodeTab[i];
+            xmlUnlinkNode(mac);
+            xmlFreeNode(mac);
+        }
+    }
+    if (macs) { xmlXPathFreeObject(macs); }
+    int err = 0;
+    xmlXPathObjectPtr sources = xmlXPathEvalExpression(BAD_CAST "/domain/devices/disk[@device='disk']/source", ctx);
+    if (sources && sources->nodesetval) {
+        for (int i = 0; i < sources->nodesetval->nodeNr; i++) {
+            xmlNodePtr src = sources->nodesetval->nodeTab[i];
+            xmlChar *old_file = xmlGetProp(src, BAD_CAST "file");
+            if (!old_file) { err = -1; break; }
+            size_t len = strlen((char *)old_file);
+            const char *new_path = NULL;
+            for (int j = 0; j < count; j++) {
+                if (disks[j].old_vol.len == len &&
+                    memcmp(disks[j].old_vol.ptr, old_file, len) == 0) {
+                    new_path = disks[j].new_path;
+                    break;
                 }
             }
-        } else if (xmlStrcmp(cur->name, BAD_CAST "devices") == 0) {
-            if (rewrite_devices(cur, disks, count) < 0) {
-                xmlFreeDoc(doc);
-                return NULL;
-            }
+            xmlFree(old_file);
+            if (!new_path) { err = -2; break; }
+            xmlSetProp(src, BAD_CAST "file", BAD_CAST new_path);
         }
+    }
+    if (sources) xmlXPathFreeObject(sources);
+    xmlXPathFreeContext(ctx);
+    if (err < 0) {
+        xmlFreeDoc(doc);
+        return NULL;
     }
     xmlChar *out_xml = NULL;
     int size = 0;
@@ -123,10 +119,10 @@ EXPORT_API int virt_clone(struct virt_ctx *ctx, const char *new_uuid) {
     struct cloned_disk_t disks[MAX_DISKS] = {0};
     char *src_xml = NULL, *dst_xml = NULL;
     virDomainPtr dst_dom = NULL;
-    if (get_domain_info(ctx, &out) < 0) return -1;
-    if (out.state != VIR_DOMAIN_SHUTOFF) return -2;
+    if (get_domain_info(ctx, &out) < 0) { return -1; }
+    if (out.state != VIR_DOMAIN_SHUTOFF) { return -2; }
     for (int i = 0; i < out.disk_count; i++) {
-        if (out.disks[i].type != D_DEV_DISK) continue;
+        if (out.disks[i].type != D_DEV_DISK) { continue; }
         disks[cloned].old_vol = out.disks[i].vol;
         disks[cloned].vol = clone_volume((virConnectPtr)ctx->virt_conn, &out.disks[i], new_uuid, &disks[cloned].new_path);
         if (!disks[cloned].vol) { ret = -3; goto cleanup; }
