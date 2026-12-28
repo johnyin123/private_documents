@@ -191,6 +191,15 @@ static inline int setup_max_runtime(time_t seconds, sigfunc_t func) {
     if (timer_settime(timerid, 0, &its, NULL) == -1) { return -1; }
     return 0;
 }
+#include <stdio.h>
+static inline bool get_uuid(char out[37]) {
+    FILE *f = fopen("/proc/sys/kernel/random/uuid", "re");
+    if (!f) { return false; }
+    size_t n = fread(out, 1, 36, f);
+    fclose(f);
+    out[n] = '\0';
+    return n == 36;
+}
 #ifdef __cplusplus
 }
 #endif
