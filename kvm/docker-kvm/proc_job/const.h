@@ -51,6 +51,17 @@ extern const char  *disk_bus_map[];
 enum disk_bus_t { S_D_BUS(_ITEM) };
 #undef _ITEM
 
+#define S_DISK_FORMAT(X) \
+    X(raw,       E_DISK_FORMAT_RAW) \
+    X(qcow2,     E_DISK_FORMAT_QCOW2)
+extern const size_t disk_format_map_len;
+extern const char  *disk_format_map[];
+#define DISK_FORMAT_STR(c) (const char *)code2ptr((c), (const void **)disk_format_map, disk_format_map_len, "raw")
+#define DISK_FORMAT_CODE(s, len)  str2code((s), (len), (const void **)disk_format_map, disk_format_map_len, E_DISK_FORMAT_RAW)
+#define _ITEM(n, c)   c,
+enum disk_format_t { S_DISK_FORMAT(_ITEM) };
+#undef _ITEM
+
 #define S_N_TYPE(X) \
     X(NA,      N_TYPE_NA) \
     X(network, N_TYPE_NETWORK) \

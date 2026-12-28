@@ -50,6 +50,7 @@ class DiskInfo(ctypes.Structure):
         ("device", ctypes.c_uint8),
         ("type",   ctypes.c_uint8),
         ("bus",    ctypes.c_uint8),
+        ("fmt",    ctypes.c_uint8),
         ("dev",    StrView),
         ("vol",    StrView),
         ("xml",    StrView),
@@ -110,18 +111,20 @@ class DomainT(ctypes.Structure):
 
 # Load shared library and bind signatures
 lib = ctypes.CDLL("./libvirt_domain.so")
-lib.get_domain_info.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(DomainT)]
-lib.get_domain_info.restype  = ctypes.c_int
 lib.init_virt.argtypes = []
 lib.init_virt.restype = ctypes.c_bool
-lib.guest_is_runningargtypes = [ ctypes.POINTER(VirtCtx) ]
-lib.guest_is_running.restype = ctypes.c_bool
-lib.virt_ctx_cleanup.argtypes = [ctypes.POINTER(VirtCtx)]
-lib.virt_ctx_cleanup.restype = None
 lib.virt_ctx_init.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p, ctypes.c_char_p ]
 lib.virt_ctx_init.restype = ctypes.c_bool
+lib.virt_ctx_cleanup.argtypes = [ctypes.POINTER(VirtCtx)]
+lib.virt_ctx_cleanup.restype = None
 lib.virt_attach.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 lib.virt_attach.restype = ctypes.c_bool
+lib.virt_clone.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p]
+lib.virt_clone.restype  = ctypes.c_int
+lib.get_domain_info.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(DomainT)]
+lib.get_domain_info.restype  = ctypes.c_int
+lib.guest_is_runningargtypes = [ ctypes.POINTER(VirtCtx) ]
+lib.guest_is_running.restype = ctypes.c_bool
 lib.refresh_all_pool.argtypes = [ ctypes.POINTER(VirtCtx) ]
 lib.refresh_all_pool.restype = None
 

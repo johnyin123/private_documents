@@ -116,6 +116,8 @@ EXPORT_API int get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
             if (buf.ptr) { out->disks[i].type = DISK_TYPE_CODE(buf.ptr, buf.len); }
             buf = xpath_get_view(xml_ctx, disk_node, "target/@bus");
             if (buf.ptr) { out->disks[i].bus = DISK_BUS_CODE(buf.ptr, buf.len); }
+            buf = xpath_get_view(xml_ctx, disk_node, "driver/@type");
+            if (buf.ptr) { out->disks[i].fmt = DISK_FORMAT_CODE(buf.ptr, buf.len); }
             out->disks[i].dev = xpath_get_view(xml_ctx, disk_node, "target/@dev");
             out->disks[i].vol = xpath_get_view(xml_ctx, disk_node, "source/@file | source/@dev | source/@name");
             out->disks[i].xml = dump_node_xml(disk_node);
