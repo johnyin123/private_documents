@@ -9,57 +9,69 @@ source venv-full/bin/activate &>/dev/null || true
 log() { echo "$(tput setaf 141)$*$(tput sgr0)" >&2; }
 SRC_DIR=${1:?$(echo "input source dir"; exit 1;)}
 CURR_DIR="$(pwd)"
-WEB_APP=(config database main meta template utils vmmanager vm_attach vm_create webutils)
-C_APP_DIR=(api_auth console websockify libvirt_domain proc_job)
-[ -e "Makefile" ] || { log  "ERROR: 'Makefile' not found in '${CURR_DIR}'"; exit 1; }
-[ -e "python.make" ] || { log  "ERROR: 'python.make' not found in '${CURR_DIR}'"; exit 1; }
-[ -e "flask_app.py" ] || { log  "ERROR: 'flask_app.py' not found in '${CURR_DIR}'"; exit 1; }
+WEB_APP=(flask_app.py config.py database.py main.py meta.py template.py utils.py vmmanager.py vm_attach.py vm_create.py vm_clone.py virt_oper.py webutils.py)
+C_APP_DIR=(api_auth console proc_job libvirt_domain websockify)
+C_APP_BIN=(api_auth console proc_job libvirt_domain.so wstunl)
+[ -e "Makefile" ] || { log "ERROR: 'Makefile' not found in '${CURR_DIR}'"; exit 1; }
+[ -e "python.make" ] || { log "ERROR: 'python.make' not found in '${CURR_DIR}'"; exit 1; }
+[ -e "flask_app.py" ] || { log "ERROR: 'flask_app.py' not found in '${CURR_DIR}'"; exit 1; }
 for app in ${C_APP_DIR[@]}; do
-    [ -d "${SRC_DIR}/${app}" ] || { log  "ERROR: '${app}' not found in '${SRC_DIR}'"; exit 1; }
+    [ -d "${SRC_DIR}/${app}" ] || { log "ERROR: '${app}' not found in '${SRC_DIR}'"; exit 1; }
     for fn in "${SRC_DIR}/${app}"/*.c "${SRC_DIR}/${app}"/*.h "${SRC_DIR}/${app}"/make*; do
         [ -f "${fn}" ] && [ ! -L "${fn}" ] || continue
         [ -h "${CURR_DIR}/${fn##*/}" ] || { ln -s ${fn}; }
-        log  "OK: found ${app}: ${fn##*/}"
+        log "OK: found ${app}: ${fn##*/}"
     done
 done
-for fn in make.*; do
-    make -j$(nproc) -f Makefile INCFILE=${fn} clean
-    make -j$(nproc) -f Makefile INCFILE=${fn}
-done
-make -j$(nproc) clean
-
 for fn in ${WEB_APP[@]}; do
-    [ -e "${SRC_DIR}/${fn}.py" ] || { log  "ERROR: '${fn}' not found in '${SRC_DIR}'"; exit 1; }
-    [ -h "${CURR_DIR}/${fn}.py" ] || { ln -s ${SRC_DIR}/${fn}.py; }
+    [ -h "${CURR_DIR}/${fn}" ] && { log "OK: found ${fn}"; continue; }
+    [ -e "${SRC_DIR}/${fn}" ] || { log "ERROR: '${fn}' not found in '${SRC_DIR}'"; exit 1; }
+    ln -s ${SRC_DIR}/${fn}
+    log "OK: found ${fn}"
 done
-log  "OK: build webapp x86"
-make -j$(nproc) -f python.make clean
-make -j$(nproc) -f python.make
-log  "OK: build webapp arm"
-make -j$(nproc) -f python.make CROSS_COMPILE=aarch64-linux-gnu- clean
-make -j$(nproc) -f python.make CROSS_COMPILE=aarch64-linux-gnu-
-# cython -X language_level=3 --embed console.py -o console.c
-# apt -y install libpython3.13 # runtime embed
-# apt -y install libpython3.13-dev:amd64
-# gcc $(python3-config --includes) console.c $(python3-config --embed --libs) -o console
-target=${DIRNAME}/app-amd64
-log  "delete ${target}"
-rm -fr ${target} && mkdir -p ${target}
-log  "copy file"
-for fn in *.x86_64; do
-    [ -f "${fn}" ] && {
-        log  "OK: x86_64 copy ${fn%.x86_64}";
-        mv ${fn} ${target}/${fn%.x86_64};
-    }
+for arch in aarch64 x86_64; do
+    unset CROSS_COMPILE target
+    case "${arch}" in
+      ########################################
+      aarch64)
+            export CROSS_COMPILE=aarch64-linux-gnu-;
+            export target=${DIRNAME}/app-${arch};
+            ;;
+      x86_64)
+            export CROSS_COMPILE=x86_64-linux-gnu-;
+            export target=${DIRNAME}/app-${arch};
+            ;;
+    esac
+    make -j$(nproc) -f Makefile INCFILE=make.virt_domain.${arch} clean
+    make -j$(nproc) -f Makefile INCFILE=make.virt_domain.${arch}
+    make -j$(nproc) -f Makefile INCFILE=make.console.${arch} clean
+    make -j$(nproc) -f Makefile INCFILE=make.console.${arch}
+    make -j$(nproc) -f Makefile INCFILE=make.wstunl.${arch} clean
+    make -j$(nproc) -f Makefile INCFILE=make.wstunl.${arch}
+    make -j$(nproc) -f Makefile INCFILE=make.api_auth.${arch} clean
+    make -j$(nproc) -f Makefile INCFILE=make.api_auth.${arch}
+    make -j$(nproc) -f Makefile INCFILE=make.proc_job.${arch} clean
+    make -j$(nproc) -f Makefile INCFILE=make.proc_job.${arch}
+    log "OK: build webapp ${arch}"
+    make -j$(nproc) -f python.make clean
+    make -j$(nproc) -f python.make
+    log "delete ${target}"
+    rm -fr ${target} && mkdir -p ${target}
+    log "copy file"
+    for fn in ${WEB_APP[@]}; do
+        log "OK: copy ${fn%???}.so";
+        mv ${fn%???}.so ${target}/${fn%???}.so;
+    done
+    for fn in ${C_APP_BIN[@]}; do
+        log "OK: copy ${fn}";
+        mv ${fn} ${target}/${fn}
+    done
+    log "clean ${arch}"
+    make -j$(nproc) -f Makefile INCFILE=make.virt_domain.${arch} clean
+    make -j$(nproc) -f Makefile INCFILE=make.console.${arch} clean
+    make -j$(nproc) -f Makefile INCFILE=make.wstunl.${arch} clean
+    make -j$(nproc) -f Makefile INCFILE=make.api_auth.${arch} clean
+    make -j$(nproc) -f Makefile INCFILE=make.proc_job.${arch} clean
+    make -j$(nproc) -f python.make clean
 done
-target=${DIRNAME}/app-arm64
-log  "delete ${target}"
-rm -fr ${target} && mkdir -p ${target}
-log  "copy file"
-for fn in *.aarch64; do
-    [ -f "${fn}" ] && {
-        log  "OK: aarch64 copy ${fn%.aarch64}";
-        mv ${fn} ${target}/${fn%.aarch64};
-    }
-done
-log  "ALL DONE"
+log "ALL DONE"

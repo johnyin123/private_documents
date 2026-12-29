@@ -2,12 +2,14 @@ CYTHON      := cython -X language_level=3
 CC          := $(CROSS_COMPILE)gcc
 ARCH        := $(firstword $(subst -, ,$(shell $(CC) -dumpmachine)))
 STRIP       := $(CROSS_COMPILE)strip
-RM          := rm -f
+RM          := rm -fr
 CFLAGS      := -pipe -fPIC -shared `$(CROSS_COMPILE)python3-config --cflags`
 LDFLAGS     := -shared `$(CROSS_COMPILE)python3-config --ldflags`
+BUILD_DIR   := python-build
 
-SRCS = config.py meta.py template.py vm_attach.py vmmanager.py database.py main.py utils.py vm_create.py webutils.py flask_app.py
-LIBS = $(patsubst %.py, %.so.$(ARCH), $(SRCS))
+SRCS = config.py meta.py template.py vm_attach.py vmmanager.py database.py main.py utils.py vm_create.py virt_oper.py vm_clone.py webutils.py flask_app.py
+
+LIBS = $(patsubst %.py, %.so, $(SRCS))
 
 ifeq ($(ARCH),arm64)
 	ARCH := aarch64
@@ -24,11 +26,12 @@ else
 		      "$(if $(3), $(3))";
 endif
 
-%.c: %.py
+$(BUILD_DIR)/%.c: %.py
+	@mkdir -p $(dir $@)
 	$(call msg,gen,$@)
 	$(Q)$(CYTHON) -o $@ $<
 
-%.so.$(ARCH): %.c
+%.so: $(BUILD_DIR)/%.c
 	$(call msg,gcc,$@)
 	$(Q)$(CC) $(CFLAGS) $(LDFLAGS) $< -o $@
 	$(call msg,strip,$@)
@@ -42,4 +45,4 @@ all: $(LIBS)
 
 clean:
 	$(call msg,CLEAN)
-	-$(Q)$(RM) $(patsubst %.py, %.so.$(ARCH), $(SRCS)) $(patsubst %.py, %.c, $(SRCS))
+	-$(Q)$(RM) $(patsubst %.py, %.so, $(SRCS)) $(BUILD_DIR)

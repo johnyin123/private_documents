@@ -1,0 +1,10 @@
+CROSS_COMPILE=x86_64-linux-gnu-
+EXE     ?=proc_job
+SRC      =proc_job.c fcgiutils.c
+CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-loops
+CFLAGS  +=-ffunction-sections -fdata-sections
+LDFLAGS +=-Wl,--gc-sections
+LDFLAGS +=-Wl,-rpath,./
+LDFLAGS +=-lfcgi -lvirt_domain
+INC_PATH+=-I./mylibs.linux-x86_64/include
+LIB_PATH+=-L./mylibs.linux-x86_64/lib -L./

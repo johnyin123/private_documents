@@ -1,9 +1,9 @@
-CROSS_COMPILE=x86_64-linux-gnu-
-EXE     ?=api_auth.x86_64
+CROSS_COMPILE=aarch64-linux-gnu-
+EXE     ?=api_auth
 SRC      =api_auth.c json.c jwt.c ldap_auth.c fcgiutils.c
 CFLAGS  +=-ffunction-sections -fdata-sections
 LDFLAGS +=-Wl,--gc-sections
 CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-loops
 LDFLAGS +=-lfcgi -lldap -llber -ljwt -ljansson -lssl -lcrypto
-INC_PATH+=-I./mylibs.linux-x86_64/include
-LIB_PATH+=-L./mylibs.linux-x86_64/lib
+INC_PATH+=-I./mylibs.linux-aarch64/include
+LIB_PATH+=-L./mylibs.linux-aarch64/lib

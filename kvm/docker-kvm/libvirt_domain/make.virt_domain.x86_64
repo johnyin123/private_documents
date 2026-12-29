@@ -1,5 +1,5 @@
-CROSS_COMPILE=aarch64-linux-gnu-
-EXE     ?=libvirt_domain.so.aarch64
+CROSS_COMPILE=x86_64-linux-gnu-
+EXE     ?=libvirt_domain.so
 SRC      =virt_oper.c virt_domain.c virt_clone.c const.c
 CFLAGS  +=-DBUILDING_LIBRARY
 CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-loops
@@ -9,6 +9,6 @@ LDFLAGS +=-Wl,--exclude-libs,ALL
 LDFLAGS +=-shared
 LDFLAGS +=-lvirt -lxml2
 INC_PATH+=-I/usr/include/libxml2
-INC_PATH+=-I./mylibs.linux-aarch64/include
-LIB_PATH+=-L/usr/lib/aarch64-linux-gnu -L./mylibs.linux-aarch64/lib
-
+INC_PATH+=-I./mylibs.linux-x86_64/include
+# libvirt used libxml2, so LIB_PATH first use system libxml2
+LIB_PATH+=-L/usr/lib/x86_64-linux-gnu -L./mylibs.linux-x86_64/lib
