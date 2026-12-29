@@ -9,7 +9,7 @@
 #include <errno.h>
 #include <sys/wait.h>
 
-#define RESPONSE_ERROR(r, c, name, msg)    SEND_RESPONSE((r), (c), MIME_JSON, "{\"result\":\"ERR\",\"code\":%d,\"name\":\"%s\",\"desc\":\"%s\"}", c, name, msg)
+#define RESPONSE_ERROR(r, c, name, msg)    ({ int _result; log_error("resp %d,%s,%s", c, name, msg); _result = SEND_RESPONSE((r), (c), MIME_JSON, "{\"result\":\"ERR\",\"code\":%d,\"name\":\"%s\",\"desc\":\"%s\"}", c, name, msg); _result; })
 #define SEND_ERR(r, c, name, msg)          ({ int _result; log_error("fcgi %s", msg); _result = FCGX_FPrintF((r)->out, "{\"result\":\"ERR\",\"code\":%d,\"name\":\"%s\",\"desc\":\"%s\"}", c, name, msg); _result; })
 #define SEND_OK(r, uuid, msg)              FCGX_FPrintF((r)->out, "{\"result\":\"OK\",\"desc\":\"%s\",\"uuid\":\"%s\"}", msg, uuid)
 
@@ -43,14 +43,14 @@ static int execute_job(FCGX_Request *req, const char *vm_uuid) {
     bool ret = read_all_str(fd, cmd, sizeof(cmd), NULL);
     close(fd);
     if (!ret) { return RESPONSE_ERROR(req, HTTP_404, "cmd read error", strerror(errno)); }
-
+    log_debug("cmd:%s", cmd);
     fd = open_file_safely(buffer, "env");
     if (fd < 0) { return RESPONSE_ERROR(req, HTTP_404, "env nofound", strerror(errno)); }
     ret = read_all_str(fd, env.buf, sizeof(env.buf), NULL);
     close(fd);
     if (!ret) { return RESPONSE_ERROR(req, HTTP_404, "env read error", strerror(errno)); }
+    log_debug("env:%s", env.buf);
     parse_env(&env);
-
     FCGX_FPrintF(req->out, "Content-Type: text/event-stream\r\nCache-Control: no-cache\r\nX-Accel-Buffering: no\r\n\r\n");
     FCGX_FFlush(req->out);
     int out_pipe[2];
@@ -77,7 +77,7 @@ static int execute_job(FCGX_Request *req, const char *vm_uuid) {
         if (dup2(out_pipe[1], STDOUT_FILENO) < 0 || dup2(out_pipe[1], STDERR_FILENO) < 0) { _exit(126); }
         if (out_pipe[1] > STDERR_FILENO) { close(out_pipe[1]); }
         char *args[] = { "/bin/bash", "-eu", cmd, NULL };
-        execve(args[0], args, env.envp);
+        if (execve(args[0], args, env.envp) == -1) { int saved_errno = errno; log_error("execve failed: %s", strerror(saved_errno)); }
         _exit(127);
     }
     /* Parent */

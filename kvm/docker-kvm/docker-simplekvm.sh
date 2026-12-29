@@ -435,6 +435,7 @@ location = /mirror_store {
     proxy_set_header Host real_gold_srv;
     proxy_set_header Range "";
     proxy_set_header If-Range "";
+    proxy_temp_path ${USER_HOME}/golds;
     proxy_store ${USER_HOME}/golds\$reqfile;
     proxy_store_access user:rw group:rw all:r;
     proxy_ignore_client_abort off;
