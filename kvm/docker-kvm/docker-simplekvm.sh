@@ -516,6 +516,7 @@ stderr_logfile_maxbytes=0
 umask=077
 environment=HOME="${USER_HOME}",JOB_DIR="${JOB_DIR}"
 command=/app/proc_job --sock /tmp/proc_job.sock
+directory=/app
 autostart=true
 autorestart=true
 startretries=5
