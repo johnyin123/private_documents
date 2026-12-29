@@ -119,15 +119,19 @@ lib.virt_ctx_cleanup.restype = None
 lib.virt_attach.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 lib.virt_attach.restype = ctypes.c_bool
 lib.virt_clone.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p]
-lib.virt_clone.restype  = ctypes.c_int
+lib.virt_clone.restype  = ctypes.c_bool
 lib.get_domain_info.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(DomainT)]
-lib.get_domain_info.restype  = ctypes.c_int
+lib.get_domain_info.restype  = ctypes.c_bool
 lib.guest_is_runningargtypes = [ ctypes.POINTER(VirtCtx) ]
 lib.guest_is_running.restype = ctypes.c_bool
 lib.refresh_all_pool.argtypes = [ ctypes.POINTER(VirtCtx) ]
 lib.refresh_all_pool.restype = None
 lib.virt_strerror.argtypes = []
 lib.virt_strerror.restype = ctypes.c_char_p
+
+def virt_error()->str:
+    raw_err = lib.get_lasterror()
+    err_str = raw_err.decode("utf-8", errors="replace") if raw_err is not None else ""
 
 @contextlib.contextmanager
 def virt_session(uri: str, uuid: str | None = None):
@@ -140,4 +144,3 @@ def virt_session(uri: str, uuid: str | None = None):
         yield ctx
     finally:
         lib.virt_ctx_cleanup(ctypes.byref(ctx))
-

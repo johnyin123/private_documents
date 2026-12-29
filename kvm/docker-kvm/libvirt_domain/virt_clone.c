@@ -10,8 +10,6 @@
 #define VOL_PRE      3
 #define NEW_DISK_FMT %.*s_%s.clone
 #define min(a, b)    ((a) < (b) ? (a) : (b))
-
-#define XML_ERROR()   do { const xmlError *err = xmlGetLastError(); if (err != NULL) { log_error("XML parse failed (code %d) at line %d, col %d: %s", err->code, err->line, err->int2, err->message); } else { log_error("XML parse failed: unknown error (possibly out of memory)"); } } while (0)
 struct cloned_disk_t { str_view_t old_vol; char *new_path; virStorageVolPtr vol; };
 static str_view_t get_filename(str_view_t path) {
     if (!path.ptr || path.len == 0) { return (str_view_t){ path.ptr, 0 }; }
@@ -24,10 +22,10 @@ static virStorageVolPtr clone_volume(virConnectPtr conn, const struct disk_t *di
     char buf[512];
     CPY_MEM_STR(buf, sizeof(buf), disk->vol.ptr, disk->vol.len);
     virStorageVolPtr src_vol = virStorageVolLookupByPath(conn, buf);
-    if (!src_vol) { log_error("clone[%s] %.*s: %s", new_uuid, (int)disk->vol.len, disk->vol.ptr, virGetLastErrorMessage()); return NULL; }
+    if (!src_vol) { SET_VIR_ERROR("clone[%s] %.*s", new_uuid, (int)disk->vol.len, disk->vol.ptr); return NULL; }
     virStoragePoolPtr pool = virStoragePoolLookupByVolume(src_vol);
     if (!pool) {
-        log_error("clone[%s] %.*s: %s", new_uuid, (int)disk->vol.len, disk->vol.ptr, virGetLastErrorMessage());
+        SET_VIR_ERROR("clone[%s] %.*s", new_uuid, (int)disk->vol.len, disk->vol.ptr);
         virStorageVolFree(src_vol);
         return NULL;
     }
@@ -36,13 +34,14 @@ static virStorageVolPtr clone_volume(virConnectPtr conn, const struct disk_t *di
     virStorageVolPtr new_vol = NULL;
     if (n > 0 && (size_t)n < sizeof(buf)) {
         new_vol = virStorageVolCreateXMLFrom(pool, buf, src_vol, 0);
+        if (!new_vol) { SET_VIR_ERROR("virStorageVolCreateXMLFrom %s", buf); }
     }
     virStoragePoolFree(pool);
     virStorageVolFree(src_vol);
     if (!new_vol) { return NULL; }
     *out_new_path = virStorageVolGetPath(new_vol);
     if (!*out_new_path) {
-        log_error("clone[%s] %.*s: %s", new_uuid, (int)disk->vol.len, disk->vol.ptr, virGetLastErrorMessage());
+        SET_VIR_ERROR("clone[%s] %.*s", new_uuid, (int)disk->vol.len, disk->vol.ptr);
         virStorageVolDelete(new_vol, 0);
         virStorageVolFree(new_vol);
         return NULL;
@@ -66,10 +65,10 @@ static void xpath_set_content(xmlXPathContextPtr ctx, const char *expr, const ch
 }
 static char *rewrite_domain_xml(const char *xml_str, const char *new_uuid, const struct cloned_disk_t *disks, int count) {
     xmlDocPtr doc = xmlReadMemory(xml_str, strlen(xml_str), "noname.xml", NULL, 0);
-    if (!doc) { XML_ERROR(); return NULL; }
+    if (!doc) { SET_XML_ERROR("xmlReadMemory"); return NULL; }
     xmlXPathContextPtr ctx = xmlXPathNewContext(doc);
     if (!ctx) {
-        XML_ERROR();
+        SET_XML_ERROR("xmlXPathNewContext");
         xmlFreeDoc(doc);
         return NULL;
     }
@@ -92,7 +91,7 @@ static char *rewrite_domain_xml(const char *xml_str, const char *new_uuid, const
         for (int i = 0; i < sources->nodesetval->nodeNr; i++) {
             xmlNodePtr src = sources->nodesetval->nodeTab[i];
             xmlChar *old_file = xmlGetProp(src, BAD_CAST "file");
-            if (!old_file) { err = -1; break; }
+            if (!old_file) { SET_XML_ERROR("xmlGetProps(file)"); err = -1; break; }
             size_t len = strlen((char *)old_file);
             const char *new_path = NULL;
             for (int j = 0; j < count; j++) {
@@ -103,14 +102,13 @@ static char *rewrite_domain_xml(const char *xml_str, const char *new_uuid, const
                 }
             }
             xmlFree(old_file);
-            if (!new_path) { err = -2; break; }
+            if (!new_path) { SET_XML_ERROR("new_path NULL"); err = -2; break; }
             xmlSetProp(src, BAD_CAST "file", BAD_CAST new_path);
         }
     }
     if (sources) xmlXPathFreeObject(sources);
     xmlXPathFreeContext(ctx);
     if (err < 0) {
-        XML_ERROR();
         xmlFreeDoc(doc);
         return NULL;
     }
@@ -120,41 +118,39 @@ static char *rewrite_domain_xml(const char *xml_str, const char *new_uuid, const
     xmlFreeDoc(doc);
     return (char *)out_xml;
 }
-EXPORT_API int virt_clone(struct virt_ctx *ctx, const char *new_uuid) {
-    if (!ctx || !ctx->domain || !new_uuid ) { return -1; }
-    int ret = -1, cloned = 0;
+EXPORT_API bool virt_clone(struct virt_ctx *ctx, const char *new_uuid) {
+    if (!ctx || !ctx->domain || !new_uuid ) { set_lasterror("NULL pointer"); return false; }
+    int ret = false, cloned = 0;
     struct domain_t out = {0};
     struct cloned_disk_t disks[MAX_DISKS] = {0};
     char *src_xml = NULL, *dst_xml = NULL;
     virDomainPtr dst_dom = NULL;
-    if (get_domain_info(ctx, &out) < 0) { return -1; }
-    if (out.state != VIR_DOMAIN_SHUTOFF) { return -2; }
+    if (!get_domain_info(ctx, &out)) { return false; }
+    if (out.state != VIR_DOMAIN_SHUTOFF) { set_lasterror("domain %s not shutoff", ctx->uuid); return false; }
     refresh_all_pool(ctx);
     for (int i = 0; i < out.disk_count; i++) {
         if (out.disks[i].type != D_DEV_DISK) { continue; }
         disks[cloned].old_vol = out.disks[i].vol;
         disks[cloned].vol = clone_volume((virConnectPtr)ctx->virt_conn, &out.disks[i], new_uuid, &disks[cloned].new_path);
-        if (!disks[cloned].vol) { ret = -3; goto cleanup; }
+        if (!disks[cloned].vol) { goto cleanup; }
         cloned++;
     }
     if (!(src_xml = virDomainGetXMLDesc((virDomainPtr)ctx->domain, VIR_DOMAIN_XML_INACTIVE | VIR_DOMAIN_XML_SECURE))) {
-        log_error("clone[%s] : %s", new_uuid, virGetLastErrorMessage());
-        ret = -4; goto cleanup;
+        SET_VIR_ERROR("clone[%s]", new_uuid);
+        goto cleanup;
     }
-    if (!(dst_xml = rewrite_domain_xml(src_xml, new_uuid, disks, cloned))) {
-        ret = -5; goto cleanup;
-    }
+    if (!(dst_xml = rewrite_domain_xml(src_xml, new_uuid, disks, cloned))) { goto cleanup; }
     if (!(dst_dom = virDomainDefineXML((virConnectPtr)ctx->virt_conn, dst_xml))) {
-        log_error("clone[%s] : %s", new_uuid, virGetLastErrorMessage());
-        ret = -6; goto cleanup;
+        SET_VIR_ERROR("virDomainDefineXML[%s]", new_uuid);
+        goto cleanup;
     }
-    ret = 0;
+    ret = true;
 cleanup:
     if (dst_dom) virDomainFree(dst_dom);
     if (dst_xml) xmlFree(dst_xml);
     if (src_xml) free(src_xml);
     for (int i = 0; i < cloned; i++) {
-        if (ret != 0) virStorageVolDelete(disks[i].vol, 0);
+        if (ret == false) virStorageVolDelete(disks[i].vol, 0);
         virStorageVolFree(disks[i].vol);
         free(disks[i].new_path);
     }

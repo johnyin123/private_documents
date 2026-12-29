@@ -25,11 +25,20 @@ static void virt_error_cb(void *userdata, virErrorPtr err) {
 EXPORT_API bool init_virt() {
     if (virInitialize() < 0) { log_error("libvirt init failed"); return false; }
     virSetErrorFunc(NULL, virt_error_cb);
-    if (virEventRegisterDefaultImpl() < 0) { log_error("libvirt register evloop: %s", virGetLastErrorMessage()); return false; }
+    if (virEventRegisterDefaultImpl() < 0) { SET_VIR_ERROR("libvirt register evloop"); return false; }
     return true;
 }
-EXPORT_API const char *virt_strerror() {
-    return virGetLastErrorMessage();
+static _Thread_local char last_error_buf[LAST_ERROR_BUF_SIZE] = {0};
+EXPORT_API const char *virt_strerror() { return last_error_buf; }
+#include <stdarg.h>
+#include <stdio.h>
+void set_lasterror(const char *fmt, ...) {
+    if (fmt == NULL) { last_error_buf[0] = '\0'; return; }
+    va_list args;
+    va_start(args, fmt);
+    int written = vsnprintf(last_error_buf, sizeof(last_error_buf), fmt, args);
+    va_end(args);
+    if (written < 0) { snprintf(last_error_buf, sizeof(last_error_buf), "error formatting message"); }
 }
 EXPORT_API bool guest_is_running(struct virt_ctx *ctx) {
     if (!ctx || !ctx->domain ) return false;
@@ -49,7 +58,7 @@ EXPORT_API bool virt_ctx_init(struct virt_ctx *ctx, const char *uri, const char 
     if (uuid) {
         STR_CPY(ctx->uuid, sizeof(ctx->uuid), uuid);
         if ((ctx->domain = virDomainLookupByUUIDString((virConnectPtr)ctx->virt_conn, uuid)) == NULL) {
-            log_error("virt_ctx_init %s, %s", uuid, virGetLastErrorMessage());
+            SET_VIR_ERROR("virt_ctx_init %s", uuid);
             return false;
         }
     }
@@ -60,7 +69,7 @@ EXPORT_API bool virt_attach(struct virt_ctx *ctx, const char *xml) {
     unsigned int flags = VIR_DOMAIN_AFFECT_CONFIG;
     if (guest_is_running(ctx)) { flags |= VIR_DOMAIN_AFFECT_LIVE; }
     if (virDomainAttachDeviceFlags((virDomainPtr)ctx->domain, xml, flags) < 0) {
-        log_error("virt_attach %s, %s", xml, virGetLastErrorMessage());
+        SET_VIR_ERROR("virt_attach %s", xml);
         return false;
     }
     return true;

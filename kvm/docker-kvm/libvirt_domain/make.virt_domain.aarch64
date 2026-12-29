@@ -1,7 +1,7 @@
 CROSS_COMPILE=aarch64-linux-gnu-
 EXE     ?=libvirt_domain.so
 SRC      =virt_oper.c virt_domain.c virt_clone.c const.c
-CFLAGS  +=-DBUILDING_LIBRARY
+CFLAGS  +=-DBUILDING_LIBRARY -fPIC
 CFLAGS  +=-D_GNU_SOURCE -D_XOPEN_SOURCE=700 -fvisibility=hidden -flto -funroll-loops
 CFLAGS  +=-ffunction-sections -fdata-sections
 # not export static link libs funcs
