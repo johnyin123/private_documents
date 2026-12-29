@@ -43,7 +43,7 @@ class MyApp(object):
         app.add_url_rule('/tpl/gold/<string:arch>', view_func=self.tpl_gold, methods=['GET'])
         app.add_url_rule('/tpl/device/<string:hostname>', view_func=self.tpl_device, methods=['GET'])
         app.add_url_rule('/vm/attach_device/<string:hostname>/<string:uuid>', view_func= vm_attach.attach_device, methods=['POST'])
-        app.add_url_rule('/vm/clone/<string:hostname>/<string:uuid>', view_func= vm_clone.clone, methods=['POST'])
+        app.add_url_rule('/vm/clone/<string:hostname>/<string:tpl_uuid>', view_func= vm_clone.clone, methods=['POST'])
         app.add_url_rule('/vm/create/<string:hostname>', view_func=vm_create.create, methods=['POST'])
 
         app.add_url_rule('/vm/<string:cmd>/<string:hostname>', view_func=self.exec_domain_cmd, methods=['GET', 'POST'])

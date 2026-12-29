@@ -259,7 +259,7 @@ server {
             proxy_request_buffering            off;
             proxy_pass http://api_srv/vm/$apicmd/$others$is_args$args;
         }
-        location ~* ^/vm/(?<apicmd>(create|attach_device|detach_device|cdrom|metadata))/(?<others>.*)$ {
+        location ~* ^/vm/(?<apicmd>(create|clone|attach_device|detach_device|cdrom|metadata))/(?<others>.*)$ {
             if ($request_method !~ ^(POST)$) { return 405; }
             # # for server stream output
             proxy_buffering                    off;

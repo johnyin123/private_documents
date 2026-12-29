@@ -143,6 +143,7 @@ function manage_vm(kvmhost, uuid) {
     } else {
       btn += genActBtn(true, 'Start VM', 'Icon-StartVM', 'start', kvmhost, {'uuid':result.guest.uuid});
       btn += genActBtn(true, 'Undefine VM', 'Icon-UndefineVM', 'undefine', kvmhost, {'uuid':result.guest.uuid});
+      btn += genActBtn(true, 'Clone VM', 'Icon-Clone', 'clonevm', kvmhost, {'uuid':result.guest.uuid});
     }
     btn += genActBtn(true, 'Add CDROM', 'Icon-AddCDROM' , 'add_cdrom', kvmhost, {'uuid':result.guest.uuid});
     btn += genActBtn(true, 'Add NET', 'Icon-AddNET', 'add_net', kvmhost, {'uuid':result.guest.uuid});
@@ -375,6 +376,18 @@ function on_vmui(form) {
 function show_vmui(host, uuid) {
   set_curr(host, uuid);
   showView('vmui');
+}
+function clonevm(host, uuid) {
+  set_curr(host, uuid);
+  if (confirm(`clone this vm /${host}/${uuid}?`)) {
+    getjson('POST', `${uri_pre}/vm/clone/${host}/${uuid}`, function(resp) {
+      if (getjson_result(resp)) {
+        const result = JSON.parse(resp);
+        set_curr(host, result.uuid);
+        manage_vm(curr_host(), curr_vm());
+      }
+    });
+  }
 }
 function start(host, uuid, backlist = null) {
   set_curr(host, uuid);
