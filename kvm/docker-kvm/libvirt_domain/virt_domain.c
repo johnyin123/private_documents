@@ -2,57 +2,9 @@
 #include <libvirt/libvirt.h>
 #include <libvirt/virterror.h>
 #include <libxml/parser.h>
-#include <libxml/xpath.h>
-#include <libxml/xmlsave.h>
 #include <stdlib.h>
 #include "utils.h"
-#include "virt_oper.h"
-static str_view_t dump_node_xml(xmlNodePtr node) {
-    str_view_t view = { NULL, 0 };
-    if (!node) { return view; }
-    xmlBufferPtr buf = xmlBufferCreate();
-    if (!buf) { return view; }
-    int len = xmlNodeDump(buf, node->doc, node, 0, 0);
-    if (len > 0) {
-        view.len = (size_t)len;
-        /* Detaches the internal buffer without freeing the string; caller frees via xmlFree((void *)view.ptr) */
-        view.ptr = (const char *)xmlBufferDetach(buf);
-    }
-    xmlBufferFree(buf);
-    return view;
-}
-static str_view_t xpath_get_view(xmlXPathContextPtr ctx, xmlNodePtr base, const char *expr) {
-    str_view_t view = { NULL, 0 };
-    ctx->node = base;
-    xmlXPathObjectPtr obj = xmlXPathEvalExpression(BAD_CAST expr, ctx);
-    if (obj && obj->nodesetval && obj->nodesetval->nodeNr > 0) {
-        xmlNodePtr node = obj->nodesetval->nodeTab[0];
-        if (node->children && node->children->content) {
-            view.ptr = (const char *)node->children->content;
-            view.len = strlen(view.ptr);
-        }
-    }
-    if (obj) xmlXPathFreeObject(obj);
-    ctx->node = NULL;
-    return view;
-}
-static uint64_t xpath_get_u64(xmlXPathContextPtr ctx, xmlNodePtr base, const char *expr, uint64_t fallback) {
-    str_view_t v = xpath_get_view(ctx, base, expr);
-    if (!v.ptr || v.len == 0) { return fallback; }
-    char *end = NULL;
-    uint64_t val = strtoull(v.ptr, &end, 10);
-    return (end == v.ptr + v.len) ? val : fallback;
-}
-static time_t xpath_get_time(xmlXPathContextPtr ctx, const char *expr, time_t fallback) {
-    str_view_t v = xpath_get_view(ctx, NULL, expr);
-    if (!v.ptr || v.len == 0) { return fallback; }
-    struct tm tm = {0};
-    char *end = strptime(v.ptr, "%Y-%m-%d %H:%M:%S", &tm);
-    if (!end || end != v.ptr + v.len) { return fallback; }
-    tm.tm_isdst = -1; /* Use timegm(&tm) instead of mktime(&tm) if timestamp is UTC */
-    time_t ts = mktime(&tm);
-    return (ts != (time_t)-1) ? ts : fallback;
-}
+#include "xml_utils.h"
 static void pick_next_dev(uint32_t mask, const char *prefix, int max_devs, char out[DISK_DEV_LEN]) {
     for (int i = 0; i < max_devs; i++) {
         if ((mask & (1U << i)) == 0) {

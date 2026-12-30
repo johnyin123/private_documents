@@ -3,6 +3,7 @@ const uri_pre = '';
 const config = { g_host: [], g_device:[], g_iso:[], g_gold:[], curr_host:'', curr_vm:'', curr_dev:'' };
 function get_iso() { return config.g_iso; }
 function get_gold() { return config.g_gold; }
+function get_host(exclude_host, arch) { return config.g_host.  filter(({ name, arch }) => name !== exclude_host && arch === arch).map(({ name }) => ({ name, desc: name })); }
 function curr_host() { return config.curr_host; }
 function curr_vm() { return config.curr_vm; }
 function curr_dev() { return config.curr_dev; }
@@ -133,6 +134,7 @@ function manage_vm(kvmhost, uuid) {
   getjson('GET', `${uri_pre}/vm/list/${kvmhost}/${uuid}`, function(resp){
     const result = JSON.parse(resp);
     var btn = genActBtn(true, 'Show XML', 'Icon-ShowXML', 'show_xml', kvmhost, {'uuid':result.guest.uuid});
+    btn += genActBtn(true, 'VM Migrate', 'Icon-Migrate', 'show_migrate', kvmhost, {'uuid':result.guest.uuid});
     btn += genActBtn(true, 'Control Panel', 'Icon-ControlPanel', 'show_vmui', kvmhost, {'uuid':result.guest.uuid});
     if(result.guest.state === 'RUNNING') {
       btn += genActBtn(true, 'VM Console', 'Icon-VMConsole', 'ttyconsole', kvmhost, {'uuid':result.guest.uuid});
@@ -354,6 +356,22 @@ function setAction(form) {
   }
   return false;
 }
+function on_migrate(form) {
+  const res = getFormJSON(form);
+  if (confirm(`migrate vm /${curr_host()}/${curr_vm()} to ${res.dst_host}?`)) {
+    getjson('POST', `${uri_pre}/vm/migrate/${curr_host()}/${curr_vm()}/${res.dst_host}`, function(resp) {
+      if (getjson_result(resp)) {
+        const result = JSON.parse(resp);
+        if(result.result === 'OK') {
+          set_curr(res.dst_host, result.uuid);
+          manage_vm(curr_host(), curr_vm());
+        } else {
+          disperr(result.code, result.name, result.desc);
+        }
+      }
+    });
+  }
+}
 function on_vmui(form) {
   showView('vmuimail');
   const res = getFormJSON(form);
@@ -376,6 +394,11 @@ function on_vmui(form) {
 function show_vmui(host, uuid) {
   set_curr(host, uuid);
   showView('vmui');
+}
+function show_migrate(host, uuid) {
+  set_curr(host, uuid);
+  document.getElementById('dst_host_list').innerHTML = genOption(get_host(host, getHost(host).arch));
+  showView('migration');
 }
 function clonevm(host, uuid) {
   set_curr(host, uuid);

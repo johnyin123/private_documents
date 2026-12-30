@@ -200,6 +200,22 @@
   </div>
 </div>
 <!-- ############## -->
+<div id="migration" class="tabContent">
+  <div class="form-wrapper">
+    <div class="form-wrapper-header">
+      <h2>VM Migrate</h2>
+      <button class="iconbtn" style="--icon:var(--Icon-Close);" title="Close" onclick="showView('manage_vm')"></button>
+    </div>
+    <form onSubmit="return on_migrate(this)" onkeydown="if(event.keyCode === 13){return false;}">
+      <label>Migrate to*:<select name="dst_host" id="dst_host_list"></select></label>
+      <div class="flex-group">
+        <input type="reset" value="Reset"/>
+        <input type="submit" value="Submit"/>
+      </div>
+    </form>
+  </div>
+</div>
+<!-- ############## -->
 <div id="changecdrom" class="tabContent">
   <div class="form-wrapper">
     <div class="form-wrapper-header">

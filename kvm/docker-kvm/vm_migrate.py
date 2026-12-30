@@ -12,6 +12,7 @@ def migrate(src_host:str, uuid:str, dst_host:str):
         s_url = s_host.get('url')
         d_host = get_host().get_one(name=dst_host)
         d_url = d_host.get('url')
+        logger.debug(f'migrate {dst_host} {d_url}')
         with virt_oper.VirtContext(s_url, uuid) as vm:
             with virt_oper.VirtContext(d_url) as mig_host:
                 vm.migrate_to(mig_host)

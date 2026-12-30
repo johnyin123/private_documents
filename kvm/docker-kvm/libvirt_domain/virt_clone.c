@@ -1,12 +1,8 @@
-#include <stdarg.h>
-#include <stdio.h>
 #include <libxml/parser.h>
-#include <libxml/tree.h>
-#include <libxml/xpath.h>
 #include <libvirt/libvirt.h>
 #include <libvirt/virterror.h>
-#include "virt_oper.h"
 #include "utils.h"
+#include "xml_utils.h"
 #define VOL_PRE      3
 #define NEW_DISK_FMT %.*s_%s.clone
 #define min(a, b)    ((a) < (b) ? (a) : (b))
@@ -47,21 +43,6 @@ static virStorageVolPtr clone_volume(virConnectPtr conn, const struct disk_t *di
         return NULL;
     }
     return new_vol;
-}
-static void xpath_set_content(xmlXPathContextPtr ctx, const char *expr, const char *fmt, ...) {
-    char buf[512];
-    va_list args;
-    va_start(args, fmt);
-    int n = vsnprintf(buf, sizeof(buf), fmt, args);
-    va_end(args);
-    if (n < 0 || (size_t)n >= sizeof(buf)) { return; }
-    xmlXPathObjectPtr obj = xmlXPathEvalExpression(BAD_CAST expr, ctx);
-    if (obj && obj->nodesetval) {
-        for (int i = 0; i < obj->nodesetval->nodeNr; i++) {
-            xmlNodeSetContent(obj->nodesetval->nodeTab[i], BAD_CAST buf);
-        }
-    }
-    if (obj) xmlXPathFreeObject(obj);
 }
 static char *rewrite_domain_xml(const char *xml_str, const char *new_uuid, const struct cloned_disk_t *disks, int count) {
     xmlDocPtr doc = xmlReadMemory(xml_str, strlen(xml_str), "noname.xml", NULL, 0);

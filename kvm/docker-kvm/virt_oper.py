@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
-import ctypes, typing, types
+import logging, ctypes, typing, types
+logger = logging.getLogger(__name__)
 
 VIR_UUID_STRING_BUFLEN : typing.Final[int] =  37
 MAX_DISKS              : typing.Final[int] =  16
@@ -132,9 +133,8 @@ _lib.virt_strerror.argtypes = []
 _lib.virt_strerror.restype = ctypes.c_char_p
 
 def virt_strerror()->str:
-    raw_err = _lib.get_lasterror()
-    err_str = raw_err.decode("utf-8", errors="replace") if raw_err is not None else ""
-
+    raw_err = _lib.virt_strerror()
+    return raw_err.decode("utf-8", errors="replace") if raw_err else ""
 
 class VirtError(RuntimeError):
     pass
@@ -144,8 +144,8 @@ class VirtContext:
         self._ctx = VirtCtx()
         self._ptr = ctypes.byref(self._ctx)
         self._closed = False
-        if not _lib.virt_ctx_init(self._ptr, uri.encode("utf-8"), uuid.encode("utf-8")):
-            raise VirtError(f"Failed to initialize VirtCtx {virt_strerror()}")
+        if not _lib.virt_ctx_init(self._ptr, uri.encode("utf-8"), uuid.encode("utf-8") if uuid is not None else None):
+            raise VirtError(f'Failed to initialize VirtCtx {virt_strerror()}')
 
     def close(self) -> None:
         if not self._closed:
@@ -163,20 +163,20 @@ class VirtContext:
 
     def attach(self, xml: str) -> None:
         if not _lib.virt_attach(self._ptr, xml.encode("utf-8")):
-            raise VirtError(f"Failed attach {virt_strerror()}")
+            raise VirtError(f'Failed attach {virt_strerror()}')
 
     def clone(self, new_uuid: str) -> None:
         if not _lib.virt_clone(self._ptr, new_uuid.encode("utf-8")):
-            raise VirtError(f"Failed clone {new_uuid} {virt_strerror()}")
+            raise VirtError(f'Failed clone {new_uuid} {virt_strerror()}')
 
     def migrate_to(self, dest: "VirtContext") -> None:
         if not _lib.virt_migrate(self._ptr, dest._ptr):
-            raise VirtError("Migration failed {virt_strerror()}")
+            raise VirtError(f'Migration failed {virt_strerror()}')
 
     def get_domain_info(self) -> DomainT:
         info = DomainT()
         if not _lib.get_domain_info(self._ptr, ctypes.byref(info)):
-            raise VirtError("Failed get domain info {virt_strerror()}")
+            raise VirtError(f'Failed get domain info {virt_strerror()}')
         return info
 
     def refresh_all_pool(self) -> None:

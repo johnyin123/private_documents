@@ -114,7 +114,7 @@ EXPORT_API void refresh_all_pool(struct virt_ctx *ctx);
 EXPORT_API bool guest_is_running(struct virt_ctx *ctx);
 #ifdef BUILDING_LIBRARY
 void set_lasterror(const char *fmt, ...);
-#define SET_VIR_ERROR(fmt,...) do { set_lasterror(fmt "%s:", ##__VA_ARGS__, virGetLastErrorMessage()); } while (0)
+#define SET_VIR_ERROR(fmt,...) do { set_lasterror(fmt ":%s", ##__VA_ARGS__, virGetLastErrorMessage()); } while (0)
 #define SET_XML_ERROR(fmt,...) do { const xmlError *err = xmlGetLastError(); if (err != NULL) { set_lasterror(fmt " parse failed: (code %d) line %d, col %d[%s]", ##__VA_ARGS__, err->code, err->line, err->int2, err->message); } else { set_lasterror(fmt " parse failed[unknow(possibly out of memory)]", ##__VA_ARGS__); } } while (0)
 #endif
 #ifdef __cplusplus
