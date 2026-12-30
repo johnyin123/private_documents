@@ -7,7 +7,7 @@ CFLAGS      := -pipe -fPIC -shared `$(CROSS_COMPILE)python3-config --cflags`
 LDFLAGS     := -shared `$(CROSS_COMPILE)python3-config --ldflags`
 BUILD_DIR   := python-build
 
-SRCS = config.py meta.py template.py vm_attach.py vmmanager.py database.py main.py utils.py vm_create.py virt_oper.py vm_clone.py webutils.py flask_app.py
+SRCS = config.py meta.py template.py vm_attach.py vmmanager.py database.py main.py utils.py vm_create.py virt_oper.py vm_clone.py vm_migrate.py webutils.py flask_app.py
 
 LIBS = $(patsubst %.py, %.so, $(SRCS))
 

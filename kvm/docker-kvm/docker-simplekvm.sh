@@ -213,10 +213,11 @@ server {
         auth_request @api_auth;
         # host/device/gold can cached by proxy_cache default
         proxy_cache_valid 200   5m;
-        location ~* ^/tpl/(?<apicmd>(host|device|gold|iso))/(?<others>.*)$ {
+#       location ~* ^/tpl/(?<apicmd>(host|device|gold|iso))/(?<others>.*)$ {
+        location ~* ^/tpl/(?:host|device|gold|iso)(?:/|$) {
             if ($request_method !~ ^(GET)$) { return 405; }
-            # # rewrite .....
-            proxy_pass http://api_srv/tpl/$apicmd/$others$is_args$args;
+#           proxy_pass http://api_srv/tpl/$apicmd/$others$is_args$args;
+            proxy_pass http://api_srv;
         }
         absolute_redirect off; return 301 /ui/tpl.html;
     }
@@ -245,26 +246,32 @@ server {
         proxy_cache off;
         expires off;
         proxy_read_timeout 600s;
-        location ~* ^/vm/(?<apicmd>(snapshot))/(?<others>.*)$ {
+#       location ~* ^/vm/(?<apicmd>(snapshot))/(?<others>.*)$ {
+        location ~* ^/vm/(?:snapshot)(?:/|$) {
             if ($request_method !~ ^(GET|POST)$) { return 405; }
             # # for server stream output
             proxy_buffering                    off;
             proxy_request_buffering            off;
-            proxy_pass http://api_srv/vm/$apicmd/$others$is_args$args;
+#           proxy_pass http://api_srv/vm/$apicmd/$others$is_args$args;
+            proxy_pass http://api_srv;
         }
-        location ~* ^/vm/(?<apicmd>(ipaddr|blksize|netstat|desc|setmem|setcpu|list|start|reset|stop|delete|display|xml|ctrl_url|revert_snapshot|delete_snapshot))/(?<others>.*)$ {
+#       location ~* ^/vm/(?<apicmd>(ipaddr|blksize|netstat|desc|setmem|setcpu|list|start|reset|stop|delete|display|xml|ctrl_url|revert_snapshot|delete_snapshot))/(?<others>.*)$ {
+        location ~* ^/vm/(?:ipaddr|blksize|netstat|desc|setmem|setcpu|list|start|reset|stop|delete|display|xml|ctrl_url|revert_snapshot|delete_snapshot)(?:/|$) {
             if ($request_method !~ ^(GET)$) { return 405; }
             # # for server stream output
             proxy_buffering                    off;
             proxy_request_buffering            off;
-            proxy_pass http://api_srv/vm/$apicmd/$others$is_args$args;
+#           proxy_pass http://api_srv/vm/$apicmd/$others$is_args$args;
+            proxy_pass http://api_srv;
         }
-        location ~* ^/vm/(?<apicmd>(create|clone|attach_device|detach_device|cdrom|metadata))/(?<others>.*)$ {
+#       location ~* ^/vm/(?<apicmd>(create|clone|attach_device|detach_device|cdrom|metadata))/(?<others>.*)$ {
+        location ~* ^/vm/(?:create|clone|migrate|attach_device|detach_device|cdrom|metadata)(?:/|$) {
             if ($request_method !~ ^(POST)$) { return 405; }
             # # for server stream output
             proxy_buffering                    off;
             proxy_request_buffering            off;
-            proxy_pass http://api_srv/vm/$apicmd/$others$is_args$args;
+#           proxy_pass http://api_srv/vm/$apicmd/$others$is_args$args;
+            proxy_pass http://api_srv;
         }
         location ~* ^/vm/websockify/(?<kvmhost>.*)/(?<uuid>.*)$ {
             set $auth_request_uri "/vm/websockify/$kvmhost/$uuid$is_args$args";

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-import ctypes, flask, logging, libvirt, json, uuid
+import logging, uuid
 import utils, webutils, virt_oper
 from database import get_host
 logger = logging.getLogger(__name__)
