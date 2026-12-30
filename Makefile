@@ -33,11 +33,11 @@ GIT_COMMIT  := $(shell git rev-parse --verify HEAD 2>/dev/null || echo "Not a gi
 GIT_DATE    := $(firstword $(shell git --no-pager show --date=iso-strict --format="%ad" --name-only 2>/dev/null || echo "1970-01-01T00:00:00+08:00"))
 BUILD_DATE  := $(shell date --iso=seconds)
 CC          := $(CROSS_COMPILE)gcc
+STRIP       := $(CROSS_COMPILE)strip
+RM          := rm -f
 ARCH        := $(firstword $(subst -, ,$(shell $(CC) -dumpmachine)))
 C_STANDARD  ?= -std=c99
 CC_STANDARD ?= -std=c++20
-STRIP       := $(CROSS_COMPILE)strip
-RM          := rm -f
 DEBUG_FLAG  += -Wall -Wextra
 EXE         ?= indb
 

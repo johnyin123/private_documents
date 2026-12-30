@@ -11,11 +11,8 @@ def clone(hostname:str, tpl_uuid:str):
         host = get_host().get_one(name=hostname)
         url = host.get('url')
         new_uuid = str(uuid.uuid4())
-        with virt_oper.virt_session(url, tpl_uuid) as ctx:
-            if not virt_oper.lib.virt_clone(ctypes.byref(ctx), new_uuid.encode('utf-8')):
-                ret = virt_oper.virt_error()
-                logger.error(f"clone {tpl_uuid} to {new_uuid} failed {ret}")
-                return utils.return_err(400, f'clone({ret})', virt_oper.lib.virt_strerror().decode("utf-8"))
+        with virt_oper.VirtContext(url, tpl_uuid) as vm:
+            vm.clone(new_uuid)
         return utils.return_ok(f'clone {tpl_uuid} ok', uuid=new_uuid)
     except Exception as e:
         return utils.deal_except("clone", e), 400

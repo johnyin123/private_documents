@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 
-import ctypes, sys, json, contextlib, datetime
+import ctypes, typing, types
 
-VIR_UUID_STRING_BUFLEN = 37
-MAX_DISKS       = 16
-MAX_NETS        = 4
-DISK_DEV_LEN    = 4
+VIR_UUID_STRING_BUFLEN : typing.Final[int] =  37
+MAX_DISKS              : typing.Final[int] =  16
+MAX_NETS               : typing.Final[int] =  4
+DISK_DEV_LEN           : typing.Final[int] =  4
 
 class StrView(ctypes.Structure):
     _fields_ = [
@@ -109,38 +109,79 @@ class DomainT(ctypes.Structure):
         return data
 
 # Load shared library and bind signatures
-lib = ctypes.CDLL("./libvirt_domain.so")
-lib.init_virt.argtypes = []
-lib.init_virt.restype = ctypes.c_bool
-lib.virt_ctx_init.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p, ctypes.c_char_p ]
-lib.virt_ctx_init.restype = ctypes.c_bool
-lib.virt_ctx_cleanup.argtypes = [ctypes.POINTER(VirtCtx)]
-lib.virt_ctx_cleanup.restype = None
-lib.virt_attach.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
-lib.virt_attach.restype = ctypes.c_bool
-lib.virt_clone.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p]
-lib.virt_clone.restype  = ctypes.c_bool
-lib.get_domain_info.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(DomainT)]
-lib.get_domain_info.restype  = ctypes.c_bool
-lib.guest_is_runningargtypes = [ ctypes.POINTER(VirtCtx) ]
-lib.guest_is_running.restype = ctypes.c_bool
-lib.refresh_all_pool.argtypes = [ ctypes.POINTER(VirtCtx) ]
-lib.refresh_all_pool.restype = None
-lib.virt_strerror.argtypes = []
-lib.virt_strerror.restype = ctypes.c_char_p
+_lib = ctypes.CDLL("./libvirt_domain.so")
+_lib.init_virt.argtypes = []
+_lib.init_virt.restype = ctypes.c_bool
+_lib.virt_ctx_init.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p, ctypes.c_char_p ]
+_lib.virt_ctx_init.restype = ctypes.c_bool
+_lib.virt_ctx_cleanup.argtypes = [ctypes.POINTER(VirtCtx)]
+_lib.virt_ctx_cleanup.restype = None
+_lib.virt_attach.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
+_lib.virt_attach.restype = ctypes.c_bool
+_lib.virt_clone.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p]
+_lib.virt_clone.restype  = ctypes.c_bool
+_lib.virt_migrate.argtypes = [ctypes.POINTER(VirtCtx), ctypes.POINTER(VirtCtx)]
+_lib.virt_migrate.restype  = ctypes.c_bool
+_lib.get_domain_info.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(DomainT)]
+_lib.get_domain_info.restype  = ctypes.c_bool
+_lib.guest_is_runningargtypes = [ ctypes.POINTER(VirtCtx) ]
+_lib.guest_is_running.restype = ctypes.c_bool
+_lib.refresh_all_pool.argtypes = [ ctypes.POINTER(VirtCtx) ]
+_lib.refresh_all_pool.restype = None
+_lib.virt_strerror.argtypes = []
+_lib.virt_strerror.restype = ctypes.c_char_p
 
-def virt_error()->str:
-    raw_err = lib.get_lasterror()
+def virt_strerror()->str:
+    raw_err = _lib.get_lasterror()
     err_str = raw_err.decode("utf-8", errors="replace") if raw_err is not None else ""
 
-@contextlib.contextmanager
-def virt_session(uri: str, uuid: str | None = None):
-    ctx = VirtCtx()
-    c_uri  = uri.encode('utf-8') if uri is not None else None
-    c_uuid = uuid.encode('utf-8') if uuid is not None else None
-    if not lib.virt_ctx_init(ctypes.byref(ctx), c_uri, c_uuid):
-        raise RuntimeError(f'virt_ctx_init failed (uri={uri!r}, uuid={uuid!r})')
-    try:
-        yield ctx
-    finally:
-        lib.virt_ctx_cleanup(ctypes.byref(ctx))
+
+class VirtError(RuntimeError):
+    pass
+
+class VirtContext:
+    def __init__(self, uri: str, uuid: str | None = None) -> None:
+        self._ctx = VirtCtx()
+        self._ptr = ctypes.byref(self._ctx)
+        self._closed = False
+        if not _lib.virt_ctx_init(self._ptr, uri.encode("utf-8"), uuid.encode("utf-8")):
+            raise VirtError(f"Failed to initialize VirtCtx {virt_strerror()}")
+
+    def close(self) -> None:
+        if not self._closed:
+            _lib.virt_ctx_cleanup(self._ptr)
+            self._closed = True
+
+    def __enter__(self) -> "VirtContext":
+        return self
+
+    def __exit__(self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: types.TracebackType | None,) -> None:
+        self.close()
+
+    def __del__(self) -> None:
+        self.close()
+
+    def attach(self, xml: str) -> None:
+        if not _lib.virt_attach(self._ptr, xml.encode("utf-8")):
+            raise VirtError(f"Failed attach {virt_strerror()}")
+
+    def clone(self, new_uuid: str) -> None:
+        if not _lib.virt_clone(self._ptr, new_uuid.encode("utf-8")):
+            raise VirtError(f"Failed clone {new_uuid} {virt_strerror()}")
+
+    def migrate_to(self, dest: "VirtContext") -> None:
+        if not _lib.virt_migrate(self._ptr, dest._ptr):
+            raise VirtError("Migration failed {virt_strerror()}")
+
+    def get_domain_info(self) -> DomainT:
+        info = DomainT()
+        if not _lib.get_domain_info(self._ptr, ctypes.byref(info)):
+            raise VirtError("Failed get domain info {virt_strerror()}")
+        return info
+
+    def refresh_all_pool(self) -> None:
+        _lib.refresh_all_pool(self._ptr)
+
+    @property
+    def is_running(self) -> bool:
+        return bool(_lib.guest_is_running(self._ptr))
