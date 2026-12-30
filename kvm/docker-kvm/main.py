@@ -46,7 +46,6 @@ class MyApp(object):
         app.add_url_rule('/vm/clone/<string:hostname>/<string:tpl_uuid>', view_func= vm_clone.clone, methods=['POST'])
         app.add_url_rule('/vm/migrate/<string:src_host>/<string:uuid>/<string:dst_host>', view_func= vm_migrate.migrate, methods=['POST'])
         app.add_url_rule('/vm/create/<string:hostname>', view_func=vm_create.create, methods=['POST'])
-
         app.add_url_rule('/vm/<string:cmd>/<string:hostname>', view_func=self.exec_domain_cmd, methods=['GET', 'POST'])
         app.add_url_rule('/vm/<string:cmd>/<string:hostname>/<string:uuid>', view_func=self.exec_domain_cmd, methods=['GET', 'POST'])
         ## db oper guest ##

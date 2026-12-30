@@ -352,6 +352,10 @@ log "delete vm     " && CURL GET /vm/delete/${host}/${uuid}
 log "delete iso    " && CURL DELETE "/conf/iso/?name=${iso}"
 log "delete gold   " && CURL DELETE "/conf/gold/?name=${gold}&arch=${arch}"
 log "delete host   " && CURL DELETE "/conf/host/?name=${host}"
+log "clone" && CURL POST /vm/clone/${host}/${uuid} <<< ''
+target=demo_tls
+log "migrate" && CURL POST /vm/migrate/${host}/${uuid}/${target} <<< ''
+
 ---------------------------------------------------------
 ---------------------------------------------------------
 ---------------------------------------------------------
