@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import flask_app, flask, io, os, sys, json, logging, datetime, socket, binascii, time, shlex
-import vmmanager, config, template, utils, webutils, vm_attach, vm_create, vm_clone, vm_migrate
+import vmmanager, config, template, utils, webutils
+import vm_attach, vm_detach, vm_create, vm_clone, vm_migrate
 from database import get_host, get_device, get_gold, get_iso, get_guest, get_vars, db_reload_all
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,7 @@ class MyApp(object):
         app.add_url_rule('/tpl/gold/<string:arch>', view_func=self.tpl_gold, methods=['GET'])
         app.add_url_rule('/tpl/device/<string:hostname>', view_func=self.tpl_device, methods=['GET'])
         app.add_url_rule('/vm/attach_device/<string:hostname>/<string:uuid>', view_func= vm_attach.attach_device, methods=['POST'])
+        app.add_url_rule('/vm/detach_device/<string:hostname>/<string:uuid>', view_func= vm_detach.detach_device, methods=['POST'])
         app.add_url_rule('/vm/clone/<string:hostname>/<string:tpl_uuid>', view_func= vm_clone.clone, methods=['POST'])
         app.add_url_rule('/vm/migrate/<string:src_host>/<string:uuid>/<string:dst_host>', view_func= vm_migrate.migrate, methods=['POST'])
         app.add_url_rule('/vm/create/<string:hostname>', view_func=vm_create.create, methods=['POST'])
@@ -312,7 +314,7 @@ class MyApp(object):
     def exec_domain_cmd(self, cmd:str, hostname:str, uuid:str = None):
         dom_cmds = {
             'GET': ['ctrl_url','xml','ipaddr','start','reset','stop','delete','display','list','blksize','desc','setmem','setcpu','netstat','websockify','snapshot','revert_snapshot','delete_snapshot'],
-            'POST': ['detach_device','cdrom','snapshot','metadata'],
+            'POST': ['cdrom','snapshot','metadata'],
         }
         try:
             if cmd in dom_cmds[flask.request.method]:

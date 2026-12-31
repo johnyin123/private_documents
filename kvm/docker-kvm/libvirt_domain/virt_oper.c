@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include "virt_oper.h"
 #include "utils.h"
 #include <libvirt/libvirt.h>
@@ -5,7 +6,6 @@
 #include <libxml/parser.h>
 #include <string.h>
 #ifdef BUILDING_LIBRARY
-#include <stdlib.h>
 int log_level = LOG_ERR;
 const int *trace_level = &log_level;
 LIB_INIT static void Initializer() {
@@ -41,7 +41,7 @@ void set_lasterror(const char *fmt, ...) {
     if (written < 0) { snprintf(last_error_buf, sizeof(last_error_buf), "error formatting message"); }
 }
 EXPORT_API bool guest_is_running(struct virt_ctx *ctx) {
-    if (!ctx || !ctx->domain ) return false;
+    if (!ctx || !ctx->domain ) { set_lasterror("NULL pointer"); return false; }
     int state = 0, reason = 0;
     if (virDomainGetState((virDomainPtr)ctx->domain, &state, &reason, 0) < 0) { return false; }
     return state == VIR_DOMAIN_RUNNING || state == VIR_DOMAIN_PAUSED;
@@ -52,7 +52,7 @@ EXPORT_API void virt_ctx_cleanup(struct virt_ctx *ctx) {
     if (ctx->virt_conn) { virConnectClose((virConnectPtr)ctx->virt_conn); }
 }
 EXPORT_API bool virt_ctx_init(struct virt_ctx *ctx, const char *uri, const char *uuid) {
-    if (!uri || !ctx) { return false; }
+    if (!uri || !ctx) { set_lasterror("NULL pointer"); return false; }
     *ctx = (struct virt_ctx){0};
     if ((ctx->virt_conn = virConnectOpen(uri)) == NULL) { return false; }
     if (uuid) {
@@ -65,16 +65,40 @@ EXPORT_API bool virt_ctx_init(struct virt_ctx *ctx, const char *uri, const char 
     return true;
 }
 EXPORT_API bool virt_attach(struct virt_ctx *ctx, const char *xml) {
-    if (!ctx || !ctx->domain || !xml) return false;
+    if (!ctx || !ctx->domain || !xml) { set_lasterror("NULL pointer"); return false; }
     unsigned int flags = VIR_DOMAIN_AFFECT_CONFIG;
     if (guest_is_running(ctx)) { flags |= VIR_DOMAIN_AFFECT_LIVE; }
     if (virDomainAttachDeviceFlags((virDomainPtr)ctx->domain, xml, flags) < 0) {
-        SET_VIR_ERROR("virt_attach %s", xml);
+        log_error("virt_attach error:%s", xml);
+        SET_VIR_ERROR("virt_attach");
         return false;
     }
     return true;
 }
-#include <stdlib.h>
+EXPORT_API bool virt_detach(struct virt_ctx *ctx, const char *xml) {
+    if (!ctx || !ctx->domain || !xml) { set_lasterror("NULL pointer"); return false; }
+    unsigned int flags = VIR_DOMAIN_AFFECT_CONFIG;
+    if (guest_is_running(ctx)) { flags |= VIR_DOMAIN_AFFECT_LIVE; }
+    if (virDomainDetachDeviceFlags((virDomainPtr)ctx->domain, xml, flags) < 0) {
+        log_error("virt_detach error:%s", xml);
+        SET_VIR_ERROR("virt_detach");
+        return false;
+    }
+    return true;
+}
+EXPORT_API bool virt_define(struct virt_ctx *ctx, const char *xml) {
+    if (!ctx || !xml) { set_lasterror("NULL pointer"); return false; }
+    virDomainPtr dom = virDomainDefineXML((virConnectPtr)ctx->virt_conn, xml);
+    if (dom == NULL) { log_error("define error: %s", xml); SET_VIR_ERROR("virt_attach"); return false; }
+    return true;
+}
+EXPORT_API bool virt_vol_del(struct virt_ctx *ctx, const char *path) {
+    if (!ctx || !ctx->domain || !path) { set_lasterror("NULL pointer"); return false; }
+    virStorageVolPtr vol = virStorageVolLookupByPath((virConnectPtr)ctx->virt_conn, path);
+    if (vol == NULL) { log_error("vol find error: %s", path); SET_VIR_ERROR("vol_find"); return false; }
+   if (virStorageVolDelete(vol, VIR_STORAGE_VOL_DELETE_NORMAL) < 0) { log_error("vol delete error: %s", path); SET_VIR_ERROR("vol_delete"); return false; }
+    return true;
+}
 EXPORT_API void refresh_all_pool(struct virt_ctx *ctx) {
     if (!ctx || !ctx->virt_conn) return;
     virStoragePoolPtr *pools = NULL;

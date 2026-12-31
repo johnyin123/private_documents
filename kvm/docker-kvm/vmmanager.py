@@ -7,30 +7,6 @@ logger = logging.getLogger(__name__)
 
 class VMManager:
     @staticmethod
-    def detach_device(method:str, host:utils.AttrDict, uuid:str, dev:str)->str:
-        # dev = sda/vda/mac address
-        with webutils.libvirt_connect(host.get('url')) as conn:
-            dom = conn.lookupByUUIDString(uuid)
-            domain = webutils.LibvirtDomain(dom)
-            flags = webutils.dom_flags(domain.state)
-            for disk in (d for d in domain.disks if d.get('dev') == dev):
-                dom.detachDeviceFlags(disk.get('xml'), flags)
-                # cdrom not delete media
-                if disk.get('device') != 'disk':
-                    return utils.return_ok(f'detach_device {dev} ok', uuid=uuid)
-                webutils.refresh_all_pool(conn)
-                logger.debug(f'remove disk {disk}')
-                try:
-                    conn.storageVolLookupByPath(disk['vol']).delete()
-                except:
-                    return utils.return_ok(f'detach_device {dev} ok', uuid=uuid, failed=disk['vol'])
-                return utils.return_ok(f'detach_device {dev} ok', uuid=uuid)
-            for net in (n for n in domain.nets if n.get('mac') == dev):
-                dom.detachDeviceFlags(net['xml'], flags)
-                return utils.return_ok(f'detach_device {dev} ok', uuid=uuid)
-        raise utils.APIException(f'{dev} nofound on vm {uuid}')
-
-    @staticmethod
     def display(method:str, host:utils.AttrDict, uuid:str, disp:str='', prefix:str='', timeout_mins:str=config.TMOUT_MINS)->str:
         expire=int(timeout_mins)
         XMLDesc_Secure = None

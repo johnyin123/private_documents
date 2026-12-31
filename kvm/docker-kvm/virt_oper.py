@@ -8,6 +8,11 @@ MAX_DISKS              : typing.Final[int] =  16
 MAX_NETS               : typing.Final[int] =  4
 DISK_DEV_LEN           : typing.Final[int] =  4
 
+#const.h disk_device_t
+D_DEV_DISK   : typing.Final[int] = 1
+D_DEV_CDROM  : typing.Final[int] = 2
+D_DEV_FLOPPY : typing.Final[int] = 3
+
 class StrView(ctypes.Structure):
     _fields_ = [
         ("ptr", ctypes.c_void_p),  # Use c_void_p so ctypes doesn't stop early or copy
@@ -117,14 +122,20 @@ _lib.virt_ctx_init.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p, ctypes
 _lib.virt_ctx_init.restype = ctypes.c_bool
 _lib.virt_ctx_cleanup.argtypes = [ctypes.POINTER(VirtCtx)]
 _lib.virt_ctx_cleanup.restype = None
+_lib.virt_define.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
+_lib.virt_define.restype = ctypes.c_bool
 _lib.virt_attach.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_attach.restype = ctypes.c_bool
+_lib.virt_detach.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
+_lib.virt_detach.restype = ctypes.c_bool
 _lib.virt_clone.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p]
 _lib.virt_clone.restype  = ctypes.c_bool
 _lib.virt_migrate.argtypes = [ctypes.POINTER(VirtCtx), ctypes.POINTER(VirtCtx)]
 _lib.virt_migrate.restype  = ctypes.c_bool
 _lib.get_domain_info.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(DomainT)]
 _lib.get_domain_info.restype  = ctypes.c_bool
+_lib.virt_vol_del.argtypes = [ctypes.POINTER(VirtCtx), ctypes.c_char_p]
+_lib.virt_vol_del.restype  = ctypes.c_bool
 _lib.guest_is_runningargtypes = [ ctypes.POINTER(VirtCtx) ]
 _lib.guest_is_running.restype = ctypes.c_bool
 _lib.refresh_all_pool.argtypes = [ ctypes.POINTER(VirtCtx) ]
@@ -161,9 +172,17 @@ class VirtContext:
     def __del__(self) -> None:
         self.close()
 
+    def define(self, xml: str) -> None:
+        if not _lib.virt_define(self._ptr, xml.encode("utf-8")):
+            raise VirtError(f'Failed define {virt_strerror()}')
+
     def attach(self, xml: str) -> None:
         if not _lib.virt_attach(self._ptr, xml.encode("utf-8")):
             raise VirtError(f'Failed attach {virt_strerror()}')
+
+    def detach(self, xml: str) -> None:
+        if not _lib.virt_detach(self._ptr, xml.encode("utf-8")):
+            raise VirtError(f'Failed detach {virt_strerror()}')
 
     def clone(self, new_uuid: str) -> None:
         if not _lib.virt_clone(self._ptr, new_uuid.encode("utf-8")):
@@ -178,6 +197,10 @@ class VirtContext:
         if not _lib.get_domain_info(self._ptr, ctypes.byref(info)):
             raise VirtError(f'Failed get domain info {virt_strerror()}')
         return info.to_dict()
+
+    def delete_vol(self, path: str) -> None:
+        if not _lib.virt_vol_del(self._ptr, path.encode("utf-8")):
+            raise VirtError(f'delte vol failed {virt_strerror()}')
 
     def refresh_all_pool(self) -> None:
         _lib.refresh_all_pool(self._ptr)
