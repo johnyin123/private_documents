@@ -173,11 +173,11 @@ class VirtContext:
         if not _lib.virt_migrate(self._ptr, dest._ptr):
             raise VirtError(f'Migration failed {virt_strerror()}')
 
-    def get_domain_info(self) -> DomainT:
+    def get_domain_info(self) -> dict:
         info = DomainT()
         if not _lib.get_domain_info(self._ptr, ctypes.byref(info)):
             raise VirtError(f'Failed get domain info {virt_strerror()}')
-        return info
+        return info.to_dict()
 
     def refresh_all_pool(self) -> None:
         _lib.refresh_all_pool(self._ptr)

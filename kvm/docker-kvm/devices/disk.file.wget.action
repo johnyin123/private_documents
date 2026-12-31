@@ -30,14 +30,11 @@ log "${TYPE} ${URL} ${HOSTIP} ${REQ_JSON}"
 UUID=$(printf "%s" "${REQ_JSON}" | json_config_default ".vm_uuid" "")
 SIZE=$(printf "%s" "${REQ_JSON}" | json_config_default ".size" "10")G
 GOLD=$(printf "%s" "${REQ_JSON}" | json_config_default ".gold" "")
-char=$(printf "%s" "${REQ_JSON}" | json_config_default ".vm_last_disk" "")
+NEXT_DISK=$(printf "%s" "${REQ_JSON}" | json_config_default ".vm_last_disk" "")
 BUS=$(printf "%s" "${REQ_JSON}" | json_config_default ".vm_disk_bus" "")
 DISK_TYPE=$(printf "%s" "${REQ_JSON}" | json_config_default ".vm_disk_type" "raw")
 # # when use docker libvirtd, storage path!!!
-DISK="${DIR}/vd${char}-${UUID}.${DISK_TYPE}"
-str_equal "${BUS}" "ide"  && DISK="${DIR}/hd${char}-${UUID}.${DISK_TYPE}"
-str_equal "${BUS}" "scsi" && DISK="${DIR}/sd${char}-${UUID}.${DISK_TYPE}"
-str_equal "${BUS}" "sata" && DISK="${DIR}/sd${char}-${UUID}.${DISK_TYPE}"
+DISK="${DIR}/${NEXT_DISK}-${UUID}.${DISK_TYPE}"
 [ -z "${GOLD}" ] && {
     qemu-img create -f ${DISK_TYPE} ssh://${SSHUSER}@${HOSTIP}:${SSHPORT}${DISK} ${SIZE}
 } || {
