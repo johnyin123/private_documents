@@ -105,6 +105,7 @@ struct domain_t {
 EXPORT_API bool init_virt();
 EXPORT_API bool virt_ctx_init(struct virt_ctx *ctx, const char *uri, const char *uuid);
 EXPORT_API void virt_ctx_cleanup(struct virt_ctx *ctx);
+EXPORT_API bool virt_domxml(struct virt_ctx *ctx, char *xml, size_t len);
 EXPORT_API bool virt_define(struct virt_ctx *ctx, const char *xml);
 EXPORT_API bool virt_destroy(struct virt_ctx *ctx);
 EXPORT_API bool virt_attach(struct virt_ctx *ctx, const char *xml);

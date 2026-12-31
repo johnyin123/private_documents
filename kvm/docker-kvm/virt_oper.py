@@ -122,6 +122,8 @@ _lib.virt_ctx_init.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p, ctypes
 _lib.virt_ctx_init.restype = ctypes.c_bool
 _lib.virt_ctx_cleanup.argtypes = [ctypes.POINTER(VirtCtx)]
 _lib.virt_ctx_cleanup.restype = None
+_lib.virt_domxml.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p, ctypes.c_size_t ]
+_lib.virt_domxml.restype = ctypes.c_bool
 _lib.virt_define.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_define.restype = ctypes.c_bool
 _lib.virt_destroy.argtypes = [ ctypes.POINTER(VirtCtx) ]
@@ -174,9 +176,17 @@ class VirtContext:
     def __del__(self) -> None:
         self.close()
 
+    def domxml(self) -> str:
+        buf_len = 16*1024
+        xml_buf = ctypes.create_string_buffer(buf_len)
+        if not _lib.virt_domxml(self._ptr, xml_buf, buf_len):
+            raise VirtError(f'domxml {virt_strerror()}')
+        return xml_buf.value.decode("utf-8")
+
     def define(self, xml: str) -> None:
         if not _lib.virt_define(self._ptr, xml.encode("utf-8")):
             raise VirtError(f'Failed define {virt_strerror()}')
+
     def destroy(self):
         if not _lib.virt_destroy(self._ptr):
             raise VirtError(f'Failed destroy {virt_strerror()}')

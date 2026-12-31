@@ -71,11 +71,6 @@ class VMManager:
         return utils.return_ok('websockify', uuid=uuid)
 
     @staticmethod
-    def xml(method:str, host:utils.AttrDict, uuid:str)->str:
-        with webutils.libvirt_connect(host.url) as conn:
-            return utils.return_ok(f'xml ok', xml=conn.lookupByUUIDString(uuid).XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE))
-
-    @staticmethod
     def list(method:str, host:utils.AttrDict, uuid:str=None)->str:
         with webutils.libvirt_connect(host.get('url')) as conn:
             (model, memory, cpus, mhz, nodes, sockets, cores, threads) = conn.getInfo()

@@ -86,6 +86,15 @@ EXPORT_API bool virt_detach(struct virt_ctx *ctx, const char *xml) {
     }
     return true;
 }
+EXPORT_API bool virt_domxml(struct virt_ctx *ctx, char *out, size_t len) {
+    if (!ctx || !ctx->domain || !out) { set_lasterror("NULL pointer"); return false; }
+    char *xml = virDomainGetXMLDesc((virDomainPtr)ctx->domain, VIR_DOMAIN_XML_INACTIVE);
+    if (!xml) { log_error("virt_domxml error %s", ctx->uuid); SET_VIR_ERROR("virt_domxml"); return false; }
+    int n = STR_CPY(out, len, xml);
+    if (n <= 0 || (size_t)n >= len) { set_lasterror("virt_domxml %s (buf need %d)", ctx->uuid, (int)strlen(xml)); }
+    free(xml);
+    return (n>0 && len>(size_t)n);
+}
 EXPORT_API bool virt_define(struct virt_ctx *ctx, const char *xml) {
     if (!ctx || !xml) { set_lasterror("NULL pointer"); return false; }
     virDomainPtr dom = virDomainDefineXML((virConnectPtr)ctx->virt_conn, xml);
