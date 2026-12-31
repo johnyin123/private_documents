@@ -7,23 +7,6 @@ logger = logging.getLogger(__name__)
 
 class VMManager:
     @staticmethod
-    def display(method:str, host:utils.AttrDict, uuid:str, disp:str='', prefix:str='', timeout_mins:str=config.TMOUT_MINS)->str:
-        expire=int(timeout_mins)
-        XMLDesc_Secure = None
-        with webutils.libvirt_connect(host.get('url')) as conn:
-            dom = conn.lookupByUUIDString(uuid)
-            if not dom.isActive():
-                raise utils.APIException(f'vm {uuid} not running')
-            XMLDesc_Secure = dom.XMLDesc(libvirt.VIR_DOMAIN_XML_SECURE)
-        access_tok = utils.secure_link(host.get('name'), uuid, config.CTRL_KEY, expire)
-        if disp == 'console':
-            return utils.return_ok(disp, uuid=uuid, display=f'{config.URI_MAP[disp]}?password=&path={prefix}/vm/websockify', token=uuid, disp=disp, expire=expire, access=access_tok)
-        for item in xml.dom.minidom.parseString(XMLDesc_Secure).getElementsByTagName('graphics'):
-            disp = item.getAttribute('type')
-            return utils.return_ok(disp, uuid=uuid, display=f'{config.URI_MAP[disp]}?password={item.getAttribute("passwd")}&path={prefix}/vm/websockify', token=uuid, disp=disp, expire=expire, access=access_tok)
-        raise utils.APIException('no graphic found')
-
-    @staticmethod
     def websockify(method:str, host:utils.AttrDict, uuid:str, disp:str='', expire:str=config.TMOUT_MINS, token:str='')->str:
         def del_secs_ago(file_path: str, sec:int) -> bool:
             try:

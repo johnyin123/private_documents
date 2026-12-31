@@ -83,6 +83,7 @@ struct graphic_t {
     uint8_t type;
     uint16_t port;                  /* 0 if autoport / unassigned (-1) */
     str_view_t listen;
+    str_view_t passwd;
 };
 struct domain_t {
     str_view_t uuid;

@@ -49,6 +49,7 @@ EXPORT_API bool get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
     /* Parse first <graphics> element directly */
     buf = xpath_get_view(xml_ctx, NULL, "/domain/devices/graphics[1]/@type");
     if (buf.ptr) { out->graphics.type = GFX_TYPE_CODE(buf.ptr, buf.len); }
+    out->graphics.passwd = xpath_get_view(xml_ctx, NULL, "/domain/devices/graphics[1]/@passwd");
     out->graphics.listen = xpath_get_view(xml_ctx, NULL, "/domain/devices/graphics[1]/@listen");
     if (!out->graphics.listen.ptr)  {
         out->graphics.listen = xpath_get_view(xml_ctx, NULL, "/domain/devices/graphics[1]/listen/@address");

@@ -12,6 +12,9 @@ DISK_DEV_LEN           : typing.Final[int] =  4
 D_DEV_DISK   : typing.Final[int] = 1
 D_DEV_CDROM  : typing.Final[int] = 2
 D_DEV_FLOPPY : typing.Final[int] = 3
+#const.h gfx_type_t
+E_GFX_TYPE_VNC  : typing.Final[int] = 1
+E_GFX_TYPE_SPICE: typing.Final[int] = 2
 
 class StrView(ctypes.Structure):
     _fields_ = [
@@ -32,7 +35,7 @@ class VirtCtx(ctypes.Structure):
         ("uuid",      ctypes.c_char * VIR_UUID_STRING_BUFLEN),
     ]
     @property
-    def uuid_str(self) -> str:
+    def uuid(self) -> str:
         return self.uuid.decode("utf-8", errors="replace")
 
 class MetaInfo(ctypes.Structure):
@@ -48,6 +51,7 @@ class GraphicInfo(ctypes.Structure):
         ("type",   ctypes.c_uint8),
         ("port",   ctypes.c_uint16),
         ("listen", StrView),
+        ("passwd", StrView),
     ]
 
 class DiskInfo(ctypes.Structure):
@@ -220,6 +224,5 @@ class VirtContext:
     def refresh_all_pool(self) -> None:
         _lib.refresh_all_pool(self._ptr)
 
-    @property
     def is_running(self) -> bool:
         return bool(_lib.guest_is_running(self._ptr))
