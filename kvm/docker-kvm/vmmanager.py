@@ -71,30 +71,6 @@ class VMManager:
         return utils.return_ok('websockify', uuid=uuid)
 
     @staticmethod
-    def delete(method:str, host:utils.AttrDict, uuid:str)->str:
-        meta.del_metafiles(uuid)
-        with webutils.libvirt_connect(host.get('url')) as conn:
-            dom = conn.lookupByUUIDString(uuid)
-            webutils.refresh_all_pool(conn)
-            domain = webutils.LibvirtDomain(dom)
-            diskinfo = []
-            # cdrom not delete media
-            for disk in (d for d in domain.disks if d.get('device') == 'disk'):
-                logger.debug(f'remove disk {disk}')
-                try:
-                    conn.storageVolLookupByPath(disk['vol']).delete()
-                except:
-                    keys = ['type', 'dev', 'vol']
-                    diskinfo.append({k: disk[k] for k in keys if k in disk})
-            try:
-                dom.destroy()
-            except:
-                pass
-            flags = libvirt.VIR_DOMAIN_UNDEFINE_NVRAM | libvirt.VIR_DOMAIN_UNDEFINE_MANAGED_SAVE | libvirt.VIR_DOMAIN_UNDEFINE_SNAPSHOTS_METADATA
-            dom.undefineFlags(flags)
-            return utils.return_ok(f'delete ok', uuid=uuid, failed=diskinfo)
-
-    @staticmethod
     def xml(method:str, host:utils.AttrDict, uuid:str)->str:
         with webutils.libvirt_connect(host.url) as conn:
             return utils.return_ok(f'xml ok', xml=conn.lookupByUUIDString(uuid).XMLDesc(libvirt.VIR_DOMAIN_XML_INACTIVE))

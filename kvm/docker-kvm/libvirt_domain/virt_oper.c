@@ -92,6 +92,13 @@ EXPORT_API bool virt_define(struct virt_ctx *ctx, const char *xml) {
     if (dom == NULL) { log_error("define error: %s", xml); SET_VIR_ERROR("virt_attach"); return false; }
     return true;
 }
+EXPORT_API bool virt_destroy(struct virt_ctx *ctx) {
+    if (!ctx || !ctx->domain) { set_lasterror("NULL pointer"); return false; }
+    if ((guest_is_running(ctx)) && (virDomainDestroy((virDomainPtr)ctx->domain) < 0)) { log_error("destroy error: %s", ctx->uuid); SET_VIR_ERROR("virt_destroy"); return false; }
+    unsigned int flags = VIR_DOMAIN_UNDEFINE_NVRAM | VIR_DOMAIN_UNDEFINE_MANAGED_SAVE | VIR_DOMAIN_UNDEFINE_SNAPSHOTS_METADATA;
+    if (virDomainUndefineFlags((virDomainPtr)ctx->domain, flags) < 0) { log_error("undefine error: %s", ctx->uuid); SET_VIR_ERROR("virt_undefine"); return false; }
+    return true;
+}
 EXPORT_API bool virt_vol_del(struct virt_ctx *ctx, const char *path) {
     if (!ctx || !ctx->domain || !path) { set_lasterror("NULL pointer"); return false; }
     virStorageVolPtr vol = virStorageVolLookupByPath((virConnectPtr)ctx->virt_conn, path);

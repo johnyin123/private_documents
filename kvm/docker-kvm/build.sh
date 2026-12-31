@@ -9,7 +9,7 @@ source venv-full/bin/activate &>/dev/null || true
 log() { echo "$(tput setaf 141)$*$(tput sgr0)" >&2; }
 SRC_DIR=${1:?$(echo "input source dir"; exit 1;)}
 CURR_DIR="$(pwd)"
-WEB_APP=(flask_app.py config.py database.py main.py meta.py template.py utils.py vmmanager.py vm_attach.py vm_create.py vm_clone.py vm_migrate.py vm_detach.py virt_oper.py webutils.py)
+WEB_APP=(flask_app.py config.py database.py main.py meta.py template.py utils.py vmmanager.py vm_attach.py vm_create.py vm_clone.py vm_migrate.py vm_detach.py vm_delete.py virt_oper.py webutils.py)
 C_APP_DIR=(api_auth console proc_job libvirt_domain websockify)
 C_APP_BIN=(api_auth console proc_job libvirt_domain.so wstunl)
 [ -e "Makefile" ] || { log "ERROR: 'Makefile' not found in '${CURR_DIR}'"; exit 1; }

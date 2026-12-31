@@ -124,6 +124,8 @@ _lib.virt_ctx_cleanup.argtypes = [ctypes.POINTER(VirtCtx)]
 _lib.virt_ctx_cleanup.restype = None
 _lib.virt_define.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_define.restype = ctypes.c_bool
+_lib.virt_destroy.argtypes = [ ctypes.POINTER(VirtCtx) ]
+_lib.virt_destroy.restype = ctypes.c_bool
 _lib.virt_attach.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_attach.restype = ctypes.c_bool
 _lib.virt_detach.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
@@ -175,6 +177,9 @@ class VirtContext:
     def define(self, xml: str) -> None:
         if not _lib.virt_define(self._ptr, xml.encode("utf-8")):
             raise VirtError(f'Failed define {virt_strerror()}')
+    def destroy(self):
+        if not _lib.virt_destroy(self._ptr):
+            raise VirtError(f'Failed destroy {virt_strerror()}')
 
     def attach(self, xml: str) -> None:
         if not _lib.virt_attach(self._ptr, xml.encode("utf-8")):
