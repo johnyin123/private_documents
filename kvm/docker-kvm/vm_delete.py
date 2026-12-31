@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-import flask, logging
-import template, config, meta, utils, webutils, virt_oper
+import logging
+import meta, utils, virt_oper
 from database import get_host
 logger = logging.getLogger(__name__)
 
