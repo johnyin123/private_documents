@@ -37,15 +37,6 @@ def dom_flags(state):
         return libvirt.VIR_DOMAIN_AFFECT_CONFIG | libvirt.VIR_DOMAIN_AFFECT_LIVE
     return libvirt.VIR_DOMAIN_AFFECT_CONFIG
 
-def refresh_all_pool(conn:libvirt.virConnect)-> None:
-    for pool in conn.listAllStoragePools(0):
-        try:
-            if not pool.isActive():
-                pool.create()
-            pool.refresh(0)
-        except libvirt.libvirtError as e:
-            logger.error(f'refresh pool {pool.name()}: {e.get_error_message()}')
-
 def change_media(uuid:str, dev:str, isofile:str, bus:str, protocol:str, srv_addr:str, srv_port:int)->str:
     if not isofile: # None or empty
         isofile=f'/{uuid}/cidata.iso'
