@@ -7,53 +7,6 @@ logger = logging.getLogger(__name__)
 
 class VMManager:
     @staticmethod
-    def websockify(method:str, host:utils.AttrDict, uuid:str, disp:str='', expire:str=config.TMOUT_MINS, token:str='')->str:
-        def del_secs_ago(file_path: str, sec:int) -> bool:
-            try:
-                stat_info = os.stat(file_path)
-                if (time.time() - stat_info.st_mtime) >= sec:
-                    os.remove(sock_file)
-            except FileNotFoundError:
-                pass
-
-        if disp not in config.URI_MAP:
-            return utils.return_err(400, 'display', 'not allow')
-        XMLDesc_Secure = None
-        cmd_str = f'{os.path.abspath(os.path.dirname(__file__))}/console {shlex.quote(host.get("url"))} {shlex.quote(uuid)}'
-        sock_file = f'/tmp/{disp}.display.{uuid}'
-        server = f'unix_socket:{sock_file}'
-        with webutils.libvirt_connect(host.get('url')) as conn:
-            dom = conn.lookupByUUIDString(uuid)
-            if not dom.isActive():
-                raise utils.APIException(f'vm {uuid} not running')
-            XMLDesc_Secure = dom.XMLDesc(libvirt.VIR_DOMAIN_XML_SECURE)
-        # vnc/console, is single conn, del exists socket file
-        del_secs_ago(sock_file, -1 if disp != 'spice' else 60)
-        if disp != 'console':
-            for item in xml.dom.minidom.parseString(XMLDesc_Secure).getElementsByTagName('graphics'):
-                listen = item.getAttribute('listen')
-                port = item.getAttribute('port')
-                if listen == '127.0.0.1' or listen == 'localhost':
-                    # socat UNIX-LISTEN:{sock_file},unlink-early,reuseaddr,fork EXEC:"ssh user@host socat STDIO TCP:127.0.0.1:9999"
-                    cmd_str = (
-                     f'ssh -p {host.get("sshport")} {host.get("sshuser")}@{host.get("ipaddr")} "exit 0";'
-                     f'ssh -p {host.get("sshport")} -O forward -L {sock_file}:{listen}:{port} {host.get("sshuser")}@{host.get("ipaddr")};'
-                    )
-                    if disp == 'vnc':
-                        # first cancel exists master, vnc only allow one conn, spice multi conns
-                        cmd_str = f'ssh -p {host.get("sshport")} -N -O cancel -o StreamLocalBindUnlink=yes -L {sock_file}:{listen}:{port} {host.get("sshuser")}@{host.get("ipaddr")} || true && ' + cmd_str;
-                elif listen == '0.0.0.0':
-                    server = f'{host.get("ipaddr")}:{port}'
-                else:
-                    raise utils.APIException(f'vm {uuid} graphic listen "{listen}" unknown')
-        logger.debug(f'{uuid}, token={token}, disp={disp}, expire={expire}, server={server}, cmd={cmd_str}')
-        cmd = ['timeout', '--preserve-status', '--verbose', f'{int(expire)}m', "bash", "-c", cmd_str ]
-        msg, ret = utils.RunProc(uuid, cmd, False)
-        logger.info('websockify %s:%s, %s: %s', 'OK' if ret==0 else 'ERR', msg, uuid, server)
-        utils.file_save(os.path.join(config.TOKEN_DIR, uuid), f'{uuid}: {server}'.encode('utf-8'))
-        return utils.return_ok('websockify', uuid=uuid)
-
-    @staticmethod
     def list(method:str, host:utils.AttrDict, uuid:str=None)->str:
         with webutils.libvirt_connect(host.get('url')) as conn:
             (model, memory, cpus, mhz, nodes, sockets, cores, threads) = conn.getInfo()
