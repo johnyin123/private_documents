@@ -64,6 +64,29 @@ EXPORT_API bool virt_ctx_init(struct virt_ctx *ctx, const char *uri, const char 
     }
     return true;
 }
+EXPORT_API bool virt_node_info(struct virt_ctx *ctx, struct nodeinfo_t *info) {
+    if (!ctx || !info) { set_lasterror("NULL pointer"); return false; }
+    virNodeInfo node_info;
+    if (virNodeGetInfo((virConnectPtr)ctx->virt_conn, &node_info) < 0) { SET_VIR_ERROR("virt_node_info"); return false; }
+    STR_CPY(info->model, sizeof(info->model), node_info.model);
+    info->memory  = node_info.memory;
+    info->cpus    = node_info.cpus;
+    info->mhz     = node_info.mhz;
+    info->nodes   = node_info.nodes;
+    info->sockets = node_info.sockets;
+    info->cores   = node_info.cores;
+    info->threads = node_info.threads;
+    if ((info->active  = virConnectNumOfDefinedDomains((virConnectPtr)ctx->virt_conn)) < 0) { SET_VIR_ERROR("virt_node_info NumDefinedDomains"); return false; }
+    char *hostname = virConnectGetHostname((virConnectPtr)ctx->virt_conn);
+    if (hostname == NULL) { SET_VIR_ERROR("virt_node_info GetHostname"); return false; }
+    STR_CPY(info->hostname, sizeof(info->hostname), hostname);
+    free(hostname);
+    unsigned long long free_bytes = virNodeGetFreeMemory((virConnectPtr)ctx->virt_conn);
+    if (free_bytes == 0) { SET_VIR_ERROR("virt_node_info GetFreeMem"); return false; }
+    info->freemem = free_bytes / (1024ULL * 1024ULL);
+    if ((info->totalvm = virConnectListAllDomains((virConnectPtr)ctx->virt_conn, NULL, 0)) < 0) { SET_VIR_ERROR("virt_node_info totalvm"); return false; }
+    return true;
+}
 EXPORT_API bool virt_attach(struct virt_ctx *ctx, const char *xml) {
     if (!ctx || !ctx->domain || !xml) { set_lasterror("NULL pointer"); return false; }
     unsigned int flags = VIR_DOMAIN_AFFECT_CONFIG;

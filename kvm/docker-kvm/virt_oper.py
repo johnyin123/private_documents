@@ -7,6 +7,8 @@ VIR_UUID_STRING_BUFLEN : typing.Final[int] =  37
 MAX_DISKS              : typing.Final[int] =  16
 MAX_NETS               : typing.Final[int] =  4
 DISK_DEV_LEN           : typing.Final[int] =  4
+NODE_MODEL_LEN         : typing.Final[int] =  32
+HOST_NAME_MAX          : typing.Final[int] =  64
 
 #const.h disk_device_t
 D_DEV_DISK   : typing.Final[int] = 1
@@ -16,12 +18,26 @@ D_DEV_FLOPPY : typing.Final[int] = 3
 E_GFX_TYPE_VNC  : typing.Final[int] = 1
 E_GFX_TYPE_SPICE: typing.Final[int] = 2
 
+def ctypes_to_python(val, field_type=None):
+    if isinstance(val, StrView):
+        if not val.ptr or val.len == 0:
+            return ""
+        return ctypes.string_at(val.ptr, val.len).decode("utf-8", errors="replace")
+    if isinstance(val, ctypes.Structure):
+        return {name: ctypes_to_python(getattr(val, name), ftype) for name, ftype in val._fields_}
+    if isinstance(val, ctypes.Array):
+        return [ctypes_to_python(item) for item in val]
+    if isinstance(val, bytes):
+        return val.decode("utf-8", errors="replace")
+    if field_type is ctypes.c_void_p:
+        return (ctypes.cast(val, ctypes.c_char_p).value.decode("utf-8") if val else None)
+    return val
+
 class StrView(ctypes.Structure):
     _fields_ = [
         ("ptr", ctypes.c_void_p),  # Use c_void_p so ctypes doesn't stop early or copy
         ("len", ctypes.c_size_t),
     ]
-
     def to_str(self) -> str:
         if not self.ptr or self.len == 0:
             return ""
@@ -37,6 +53,24 @@ class VirtCtx(ctypes.Structure):
     @property
     def uuid(self) -> str:
         return self.uuid.decode("utf-8", errors="replace")
+
+class NodeInfo(ctypes.Structure):
+    _fields_ = [
+        ("model",    ctypes.c_char * NODE_MODEL_LEN),
+        ("memory",   ctypes.c_ulong),
+        ("cpus",     ctypes.c_uint),
+        ("mhz",      ctypes.c_uint),
+        ("nodes",    ctypes.c_uint),
+        ("sockets",  ctypes.c_uint),
+        ("cores",    ctypes.c_uint),
+        ("threads",  ctypes.c_uint),
+        ("hostname", ctypes.c_char * HOST_NAME_MAX),
+        ("active",   ctypes.c_int),
+        ("totalvm",  ctypes.c_int),
+        ("freemem",  ctypes.c_uint32),
+    ]
+    def to_dict(self) -> dict:
+        return ctypes_to_python(self)
 
 class MetaInfo(ctypes.Structure):
     _fields_ = [
@@ -74,21 +108,6 @@ class NetInfo(ctypes.Structure):
         ("xml",   StrView),
     ]
 
-def ctypes_to_python(val, field_type=None):
-    if isinstance(val, StrView):
-        if not val.ptr or val.len == 0:
-            return ""
-        return ctypes.string_at(val.ptr, val.len).decode("utf-8", errors="replace")
-    if isinstance(val, ctypes.Structure):
-        return {name: ctypes_to_python(getattr(val, name), ftype) for name, ftype in val._fields_}
-    if isinstance(val, ctypes.Array):
-        return [ctypes_to_python(item) for item in val]
-    if isinstance(val, bytes):
-        return val.decode("utf-8", errors="replace")
-    if field_type is ctypes.c_void_p:
-        return (ctypes.cast(val, ctypes.c_char_p).value.decode("utf-8") if val else None)
-    return val
-
 class DomainT(ctypes.Structure):
     _fields_ = [
         ("uuid",        StrView),
@@ -124,6 +143,8 @@ _lib.init_virt.argtypes = []
 _lib.init_virt.restype = ctypes.c_bool
 _lib.virt_ctx_init.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p, ctypes.c_char_p ]
 _lib.virt_ctx_init.restype = ctypes.c_bool
+_lib.virt_node_info.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(NodeInfo) ]
+_lib.virt_node_info.restype = ctypes.c_bool
 _lib.virt_ctx_cleanup.argtypes = [ctypes.POINTER(VirtCtx)]
 _lib.virt_ctx_cleanup.restype = None
 _lib.virt_domxml.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p, ctypes.c_size_t ]
@@ -210,6 +231,12 @@ class VirtContext:
     def migrate_to(self, dest: "VirtContext") -> None:
         if not _lib.virt_migrate(self._ptr, dest._ptr):
             raise VirtError(f'Migration failed {virt_strerror()}')
+
+    def get_node_info(self) -> dict:
+        info = NodeInfo()
+        if not _lib.virt_node_info(self._ptr,ctypes.byref(info)):
+            raise VirtError(f'Failed get node info {virt_strerror()}')
+        return info.to_dict()
 
     def get_domain_info(self) -> dict:
         info = DomainT()

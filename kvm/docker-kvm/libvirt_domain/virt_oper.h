@@ -57,6 +57,23 @@ struct virt_ctx {
     void *xml_doc;
     char uuid[VIR_UUID_STRING_BUFLEN];
 };
+#ifndef HOST_NAME_MAX
+#define HOST_NAME_MAX       64
+#endif
+struct nodeinfo_t { /* struct _virNodeInfo */
+    char model[32];
+    unsigned long memory;
+    unsigned int cpus;
+    unsigned int mhz;
+    unsigned int nodes;
+    unsigned int sockets;
+    unsigned int cores;
+    unsigned int threads;
+    char hostname[HOST_NAME_MAX];
+    int active;
+    int totalvm;
+    uint32_t freemem; /*MiB*/
+};
 struct meta_t {
     str_view_t vm_ipaddr;
     str_view_t vm_gateway;
@@ -105,6 +122,7 @@ struct domain_t {
 };
 EXPORT_API bool init_virt();
 EXPORT_API bool virt_ctx_init(struct virt_ctx *ctx, const char *uri, const char *uuid);
+EXPORT_API bool virt_node_info(struct virt_ctx *ctx, struct nodeinfo_t *info);
 EXPORT_API void virt_ctx_cleanup(struct virt_ctx *ctx);
 EXPORT_API bool virt_domxml(struct virt_ctx *ctx, char *xml, size_t len);
 EXPORT_API bool virt_define(struct virt_ctx *ctx, const char *xml);
