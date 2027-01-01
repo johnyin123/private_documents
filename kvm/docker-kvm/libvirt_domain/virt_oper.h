@@ -85,6 +85,9 @@ struct disk_t {
     uint8_t type;
     uint8_t bus;
     uint8_t fmt;
+    uint32_t capacity_mb;
+    uint32_t allocation_mb;
+    uint32_t physical_mb;
     str_view_t dev;
     str_view_t vol;
     str_view_t xml;

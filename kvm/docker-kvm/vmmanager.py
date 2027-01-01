@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
-import flask, logging, libvirt, xml.dom.minidom, os, datetime, time, functools, json, shlex
+import logging, libvirt, datetime
 import template, config, meta, utils, webutils
-from typing import Iterable, Optional, Set, List, Tuple, Union, Dict, Generator
 from database import get_device, get_gold, get_iso, get_guest
 logger = logging.getLogger(__name__)
 

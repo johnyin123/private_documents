@@ -74,6 +74,16 @@ EXPORT_API bool get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
             out->disks[i].dev = xpath_get_view(xml_ctx, disk_node, "target/@dev");
             out->disks[i].vol = xpath_get_view(xml_ctx, disk_node, "source/@file | source/@dev | source/@name");
             out->disks[i].xml = dump_node_xml(disk_node);
+            if (out->disks[i].device == D_DEV_CDROM) {
+                virDomainBlockInfo block_info;
+                char disk_dev[16];
+                CPY_MEM_STR(disk_dev, sizeof(disk_dev), out->disks[i].dev.ptr, out->disks[i].dev.len);
+                if (virDomainGetBlockInfo((virDomainPtr)ctx->domain, disk_dev, &block_info, 0) > 0) {
+                    out->disks[i].capacity_mb = block_info.capacity / (1024ULL * 1024ULL);
+                    out->disks[i].allocation_mb = block_info.allocation / (1024ULL * 1024ULL);
+                    out->disks[i].physical_mb = block_info.physical / (1024ULL * 1024ULL);
+                }
+            }
             str_view_t d = out->disks[i].dev;
             if (d.ptr[0] && d.ptr[1] && d.ptr[2] >= 'a' && d.ptr[2] <= 'z' && d.ptr[3] == '\0') {
                 uint32_t bit = 1U << (d.ptr[2] - 'a');

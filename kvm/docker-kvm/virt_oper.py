@@ -90,13 +90,16 @@ class GraphicInfo(ctypes.Structure):
 
 class DiskInfo(ctypes.Structure):
     _fields_ = [
-        ("device", ctypes.c_uint8),
-        ("type",   ctypes.c_uint8),
-        ("bus",    ctypes.c_uint8),
-        ("fmt",    ctypes.c_uint8),
-        ("dev",    StrView),
-        ("vol",    StrView),
-        ("xml",    StrView),
+        ("device",        ctypes.c_uint8),
+        ("type",          ctypes.c_uint8),
+        ("bus",           ctypes.c_uint8),
+        ("fmt",           ctypes.c_uint8),
+        ("capacity_mb",   ctypes.c_uint32),
+        ("allocation_mb", ctypes.c_uint32),
+        ("physical_mb",   ctypes.c_uint32),
+        ("dev",           StrView),
+        ("vol",           StrView),
+        ("xml",           StrView),
     ]
 
 class NetInfo(ctypes.Structure):
