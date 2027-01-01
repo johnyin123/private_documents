@@ -64,8 +64,8 @@ static inline void usage(const char *prog) {
         "Usage: %s\n"
         "  env: JWT_PRIKEY=" PRI_FILE ",JWT_PUBKEY=" PUB_FILE "\n"
         "  env: LDAP_SRV_URL=NULL,LDAP_BASE_DN=" LDAP_BASE_DN ",LDAP_UID_FMT=" LDAP_UID_FMT "\n"
-        "    -u|--sock     <path>   unix socket, default " UNIX_SOCK "\n" 
-        "    --expire      <int>    expire second, default " XSTR(EXPIRE_SEC) "\n" 
+        "    -u|--sock     <path>   unix socket, default " UNIX_SOCK "\n"
+        "    --expire      <int>    expire second, default " XSTR(EXPIRE_SEC) "\n"
         "    -h|--help help\n"
         "    --version\n"
         , prog);

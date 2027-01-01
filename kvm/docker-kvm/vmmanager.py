@@ -35,28 +35,6 @@ class VMManager:
         raise utils.APIException(f'vm {uuid} {dev} nofound')
 
     @staticmethod
-    def stop(method:str, host:utils.AttrDict, uuid:str, force:str=None)->str:
-        with webutils.libvirt_connect(host.get('url')) as conn:
-            dom = conn.lookupByUUIDString(uuid)
-            if force:
-                dom.destroy()
-            else:
-                dom.shutdown()
-        return utils.return_ok(f'stop ok', uuid=uuid)
-
-    @staticmethod
-    def reset(method:str, host:utils.AttrDict, uuid:str)->str:
-        with webutils.libvirt_connect(host.get('url')) as conn:
-            conn.lookupByUUIDString(uuid).reset()
-        return utils.return_ok(f'reset ok', uuid=uuid)
-
-    @staticmethod
-    def start(method:str, host:utils.AttrDict, uuid:str)->str:
-        with webutils.libvirt_connect(host.get('url')) as conn:
-            conn.lookupByUUIDString(uuid).create()
-        return utils.return_ok(f'start ok', uuid=uuid)
-
-    @staticmethod
     def ctrl_url(method:str, host:utils.AttrDict, uuid:str, epoch:str)->str:
         tmout = int((int(epoch) - datetime.datetime.now().timestamp()) // 60)
         access_tok = utils.secure_link(host.get('name'), uuid, config.CTRL_KEY, tmout)
@@ -67,27 +45,6 @@ class VMManager:
          with webutils.libvirt_connect(host.get('url')) as conn:
             dom = conn.lookupByUUIDString(uuid)
             return utils.return_ok(f'blksize', uuid=uuid, dev=dev, size=f'{dom.blockInfo(dev)[0]//utils.MiB}MiB')
-
-    @staticmethod
-    def desc(method:str, host:utils.AttrDict, uuid:str, vm_desc:str)->str:
-        with webutils.libvirt_connect(host.get('url')) as conn:
-            dom = conn.lookupByUUIDString(uuid)
-            dom.setMetadata(libvirt.VIR_DOMAIN_METADATA_DESCRIPTION, vm_desc, None, None, webutils.dom_flags(webutils.LibvirtDomain(dom).state))
-            return utils.return_ok(f'modify desc', uuid=uuid)
-
-    @staticmethod
-    def setmem(method:str, host:utils.AttrDict, uuid:str, vm_ram_mb:str)->str:
-        with webutils.libvirt_connect(host.get('url')) as conn:
-            dom = conn.lookupByUUIDString(uuid)
-            dom.setMemoryFlags(int(vm_ram_mb)*utils.KiB, webutils.dom_flags(webutils.LibvirtDomain(dom).state))
-            return utils.return_ok(f'setMemory', uuid=uuid)
-
-    @staticmethod
-    def setcpu(method:str, host:utils.AttrDict, uuid:str, vm_vcpus:str)->str:
-        with webutils.libvirt_connect(host.get('url')) as conn:
-            dom = conn.lookupByUUIDString(uuid)
-            dom.setVcpusFlags(int(vm_vcpus), webutils.dom_flags(webutils.LibvirtDomain(dom).state))
-            return utils.return_ok(f'setVcpus', uuid=uuid)
 
     @staticmethod
     def metadata(method:str, host:utils.AttrDict, uuid:str, req_json)->str:

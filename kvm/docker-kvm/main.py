@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 import flask_app, flask, io, os, sys, json, logging, datetime, socket, binascii, time, shlex
 import vmmanager, config, template, utils, webutils
-import vm_attach, vm_detach, vm_create, vm_clone, vm_migrate, vm_delete, vm_domxml, vm_display, websocket_pre
+import vm_attach, vm_detach, vm_create, vm_clone, vm_migrate, vm_delete, vm_domxml, vm_display, vm_start, vm_modify, websocket_pre
 from database import get_host, get_device, get_gold, get_iso, get_guest, get_vars, db_reload_all
 logger = logging.getLogger(__name__)
 
@@ -50,6 +50,12 @@ class MyApp(object):
         app.add_url_rule('/vm/create/<string:hostname>', view_func=vm_create.create, methods=['POST'])
         app.add_url_rule('/vm/delete/<string:hostname>/<string:uuid>', view_func=vm_delete.delete, methods=['GET'])
         app.add_url_rule('/vm/xml/<string:hostname>/<string:uuid>', view_func=vm_domxml.domain_xml, methods=['GET'])
+        app.add_url_rule('/vm/start/<string:hostname>/<string:uuid>', view_func=vm_start.start, methods=['GET'])
+        app.add_url_rule('/vm/reset/<string:hostname>/<string:uuid>', view_func=vm_start.reset, methods=['GET'])
+        app.add_url_rule('/vm/stop/<string:hostname>/<string:uuid>', view_func=vm_start.stop, methods=['GET'])
+        app.add_url_rule('/vm/desc/<string:hostname>/<string:uuid>', view_func=vm_modify.setdesc, methods=['GET'])
+        app.add_url_rule('/vm/setmem/<string:hostname>/<string:uuid>', view_func=vm_modify.setmem, methods=['GET'])
+        app.add_url_rule('/vm/setcpu/<string:hostname>/<string:uuid>', view_func=vm_modify.setcpu, methods=['GET'])
         app.add_url_rule('/vm/display/<string:hostname>/<string:uuid>', view_func=vm_display.display, methods=['GET'])
         app.add_url_rule('/vm/websockify/<string:hostname>/<string:uuid>', view_func=websocket_pre.websockify, methods=['GET'])
         app.add_url_rule('/vm/<string:cmd>/<string:hostname>', view_func=self.exec_domain_cmd, methods=['GET', 'POST'])
@@ -317,7 +323,7 @@ class MyApp(object):
 
     def exec_domain_cmd(self, cmd:str, hostname:str, uuid:str = None):
         dom_cmds = {
-            'GET': ['ctrl_url','ipaddr','start','reset','stop','list','blksize','desc','setmem','setcpu','netstat','snapshot','revert_snapshot','delete_snapshot'],
+            'GET': ['ctrl_url','ipaddr','list','blksize','netstat','snapshot','revert_snapshot','delete_snapshot'],
             'POST': ['cdrom','snapshot','metadata'],
         }
         try:

@@ -139,7 +139,7 @@ static int execute_job(FCGX_Request *req, const char *vm_uuid) {
 }
 #include <regex.h>
 int handle_request(FCGX_Request *req) {
-    const char* method = req_method(req); 
+    const char* method = req_method(req);
     if (!method || strcmp(method, "GET") != 0) { return RESPONSE_ERROR(req, HTTP_403, "method", "Only inner GET support"); }
     const char* uri = req_uri(req);
     const char *pattern = "/proc_job/([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$";

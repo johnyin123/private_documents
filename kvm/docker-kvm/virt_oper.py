@@ -149,6 +149,14 @@ _lib.virt_ctx_cleanup.argtypes = [ctypes.POINTER(VirtCtx)]
 _lib.virt_ctx_cleanup.restype = None
 _lib.virt_domxml.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p, ctypes.c_size_t ]
 _lib.virt_domxml.restype = ctypes.c_bool
+_lib.virt_start.argtypes = [ ctypes.POINTER(VirtCtx) ]
+_lib.virt_start.restype = ctypes.c_bool
+_lib.virt_stop.argtypes = [ ctypes.POINTER(VirtCtx) ]
+_lib.virt_stop.restype = ctypes.c_bool
+_lib.virt_poweroff.argtypes = [ ctypes.POINTER(VirtCtx) ]
+_lib.virt_poweroff.restype = ctypes.c_bool
+_lib.virt_reset.argtypes = [ ctypes.POINTER(VirtCtx) ]
+_lib.virt_reset.restype = ctypes.c_bool
 _lib.virt_define.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_define.restype = ctypes.c_bool
 _lib.virt_destroy.argtypes = [ ctypes.POINTER(VirtCtx) ]
@@ -169,6 +177,12 @@ _lib.guest_is_runningargtypes = [ ctypes.POINTER(VirtCtx) ]
 _lib.guest_is_running.restype = ctypes.c_bool
 _lib.refresh_all_pool.argtypes = [ ctypes.POINTER(VirtCtx) ]
 _lib.refresh_all_pool.restype = None
+_lib.virt_setcpu.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_uint ]
+_lib.virt_setcpu.restype  = ctypes.c_bool
+_lib.virt_setmem.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_uint ] #MiB
+_lib.virt_setmem.restype  = ctypes.c_bool
+_lib.virt_setdesc.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
+_lib.virt_setdesc.restype  = ctypes.c_bool
 _lib.virt_strerror.argtypes = []
 _lib.virt_strerror.restype = ctypes.c_char_p
 
@@ -212,7 +226,23 @@ class VirtContext:
         if not _lib.virt_define(self._ptr, xml.encode("utf-8")):
             raise VirtError(f'Failed define {virt_strerror()}')
 
-    def destroy(self):
+    def start(self) -> None:
+        if not _lib.virt_start(self._ptr):
+            raise VirtError(f'Failed star {virt_strerror()}')
+
+    def stop(self) -> None:
+        if not _lib.virt_stop(self._ptr):
+            raise VirtError(f'Failed stop {virt_strerror()}')
+
+    def poweroff(self) -> None:
+        if not _lib.virt_poweroff(self._ptr):
+            raise VirtError(f'Failed poweroff {virt_strerror()}')
+
+    def reset(self) -> None:
+        if not _lib.virt_reset(self._ptr):
+            raise VirtError(f'Failed reset {virt_strerror()}')
+
+    def destroy(self) -> None:
         if not _lib.virt_destroy(self._ptr):
             raise VirtError(f'Failed destroy {virt_strerror()}')
 
@@ -253,3 +283,15 @@ class VirtContext:
 
     def is_running(self) -> bool:
         return bool(_lib.guest_is_running(self._ptr))
+
+    def setcpu(self, vcpu:int) -> None:
+        if not _lib.virt_setcpu(self._ptr, vcpu):
+            raise VirtError(f'setcpu failed {virt_strerror()}')
+
+    def setmem(self, mem_mb:int) -> None:
+        if not _lib.virt_setmem(self._ptr, mem_mb):
+            raise VirtError(f'setmem failed {virt_strerror()}')
+
+    def setdesc(self, desc:str) -> None:
+        if not _lib.virt_setdesc(self._ptr, desc):
+            raise VirtError(f'setdesc failed {virt_strerror()}')

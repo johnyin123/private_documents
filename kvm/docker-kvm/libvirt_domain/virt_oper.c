@@ -41,7 +41,7 @@ void set_lasterror(const char *fmt, ...) {
     if (written < 0) { snprintf(last_error_buf, sizeof(last_error_buf), "error formatting message"); }
 }
 EXPORT_API bool guest_is_running(struct virt_ctx *ctx) {
-    if (!ctx || !ctx->domain ) { set_lasterror("NULL pointer"); return false; }
+    if (!ctx || !ctx->virt_conn || !ctx->domain ) { set_lasterror("NULL pointer"); return false; }
     int state = 0, reason = 0;
     if (virDomainGetState((virDomainPtr)ctx->domain, &state, &reason, 0) < 0) { return false; }
     return state == VIR_DOMAIN_RUNNING || state == VIR_DOMAIN_PAUSED;
@@ -88,7 +88,7 @@ EXPORT_API bool virt_node_info(struct virt_ctx *ctx, struct nodeinfo_t *info) {
     return true;
 }
 EXPORT_API bool virt_attach(struct virt_ctx *ctx, const char *xml) {
-    if (!ctx || !ctx->domain || !xml) { set_lasterror("NULL pointer"); return false; }
+    if (!ctx || !ctx->virt_conn || !ctx->domain || !xml) { set_lasterror("NULL pointer"); return false; }
     unsigned int flags = VIR_DOMAIN_AFFECT_CONFIG;
     if (guest_is_running(ctx)) { flags |= VIR_DOMAIN_AFFECT_LIVE; }
     if (virDomainAttachDeviceFlags((virDomainPtr)ctx->domain, xml, flags) < 0) {
@@ -99,7 +99,7 @@ EXPORT_API bool virt_attach(struct virt_ctx *ctx, const char *xml) {
     return true;
 }
 EXPORT_API bool virt_detach(struct virt_ctx *ctx, const char *xml) {
-    if (!ctx || !ctx->domain || !xml) { set_lasterror("NULL pointer"); return false; }
+    if (!ctx || !ctx->virt_conn || !ctx->domain || !xml) { set_lasterror("NULL pointer"); return false; }
     unsigned int flags = VIR_DOMAIN_AFFECT_CONFIG;
     if (guest_is_running(ctx)) { flags |= VIR_DOMAIN_AFFECT_LIVE; }
     if (virDomainDetachDeviceFlags((virDomainPtr)ctx->domain, xml, flags) < 0) {
@@ -110,7 +110,7 @@ EXPORT_API bool virt_detach(struct virt_ctx *ctx, const char *xml) {
     return true;
 }
 EXPORT_API bool virt_domxml(struct virt_ctx *ctx, char *out, size_t len) {
-    if (!ctx || !ctx->domain || !out) { set_lasterror("NULL pointer"); return false; }
+    if (!ctx || !ctx->virt_conn || !ctx->domain || !out) { set_lasterror("NULL pointer"); return false; }
     char *xml = virDomainGetXMLDesc((virDomainPtr)ctx->domain, VIR_DOMAIN_XML_INACTIVE);
     if (!xml) { log_error("virt_domxml error %s", ctx->uuid); SET_VIR_ERROR("virt_domxml"); return false; }
     int n = STR_CPY(out, len, xml);
@@ -125,14 +125,14 @@ EXPORT_API bool virt_define(struct virt_ctx *ctx, const char *xml) {
     return true;
 }
 EXPORT_API bool virt_destroy(struct virt_ctx *ctx) {
-    if (!ctx || !ctx->domain) { set_lasterror("NULL pointer"); return false; }
+    if (!ctx || !ctx->virt_conn || !ctx->domain) { set_lasterror("NULL pointer"); return false; }
     if ((guest_is_running(ctx)) && (virDomainDestroy((virDomainPtr)ctx->domain) < 0)) { log_error("destroy error: %s", ctx->uuid); SET_VIR_ERROR("virt_destroy"); return false; }
     unsigned int flags = VIR_DOMAIN_UNDEFINE_NVRAM | VIR_DOMAIN_UNDEFINE_MANAGED_SAVE | VIR_DOMAIN_UNDEFINE_SNAPSHOTS_METADATA;
     if (virDomainUndefineFlags((virDomainPtr)ctx->domain, flags) < 0) { log_error("undefine error: %s", ctx->uuid); SET_VIR_ERROR("virt_undefine"); return false; }
     return true;
 }
 EXPORT_API bool virt_vol_del(struct virt_ctx *ctx, const char *path) {
-    if (!ctx || !ctx->domain || !path) { set_lasterror("NULL pointer"); return false; }
+    if (!ctx || !ctx->virt_conn || !ctx->domain || !path) { set_lasterror("NULL pointer"); return false; }
     virStorageVolPtr vol = virStorageVolLookupByPath((virConnectPtr)ctx->virt_conn, path);
     if (vol == NULL) { log_error("vol find error: %s", path); SET_VIR_ERROR("vol_find"); return false; }
    if (virStorageVolDelete(vol, VIR_STORAGE_VOL_DELETE_NORMAL) < 0) { log_error("vol delete error: %s", path); SET_VIR_ERROR("vol_delete"); return false; }
@@ -165,4 +165,48 @@ EXPORT_API void refresh_all_pool(struct virt_ctx *ctx) {
         virStoragePoolFree(pool);
     }
     free(pools);
+}
+EXPORT_API bool virt_start(struct virt_ctx *ctx) {
+    if (!ctx || !ctx->virt_conn || !ctx->domain ) { set_lasterror("NULL pointer"); return false; }
+    if (virDomainCreate((virDomainPtr)ctx->domain) < 0) { SET_VIR_ERROR("virt_start"); return false; }
+    return true;
+}
+EXPORT_API bool virt_stop(struct virt_ctx *ctx) {
+    if (!ctx || !ctx->virt_conn || !ctx->domain ) { set_lasterror("NULL pointer"); return false; }
+    /* Graceful Shutdown */
+    if (virDomainShutdown((virDomainPtr)ctx->domain) < 0) { SET_VIR_ERROR("virt_stop"); return false; }
+    return true;
+}
+EXPORT_API bool virt_poweroff(struct virt_ctx *ctx) {
+    if (!ctx || !ctx->virt_conn || !ctx->domain ) { set_lasterror("NULL pointer"); return false; }
+    /* immediate power-off */
+    if (virDomainDestroy((virDomainPtr)ctx->domain) < 0) { SET_VIR_ERROR("virt_poweroff"); return false; }
+    return true;
+}
+EXPORT_API bool virt_reset(struct virt_ctx *ctx) {
+    if (!ctx || !ctx->virt_conn || !ctx->domain ) { set_lasterror("NULL pointer"); return false; }
+    if (virDomainReset((virDomainPtr)ctx->domain, 0) < 0) { SET_VIR_ERROR("virt_reset"); return false; }
+    return true;
+}
+EXPORT_API bool virt_setcpu(struct virt_ctx *ctx, unsigned int vcpus) {
+    if (!ctx || !ctx->virt_conn || !ctx->domain ) { set_lasterror("NULL pointer"); return false; }
+    unsigned int flags = VIR_DOMAIN_AFFECT_CONFIG;
+    if (guest_is_running(ctx)) { flags |= VIR_DOMAIN_AFFECT_LIVE; }
+    if (virDomainSetVcpusFlags((virDomainPtr)ctx->domain, vcpus, flags) < 0) { SET_VIR_ERROR("virt_setcpu"); return false; }
+    return true;
+}
+EXPORT_API bool virt_setmem(struct virt_ctx *ctx, unsigned int mem_mb) {
+    if (!ctx || !ctx->virt_conn || !ctx->domain ) { set_lasterror("NULL pointer"); return false; }
+    unsigned int flags = VIR_DOMAIN_AFFECT_CONFIG;
+    if (guest_is_running(ctx)) { flags |= VIR_DOMAIN_AFFECT_LIVE; }
+    unsigned long mem_kb = mem_mb * 1024;
+    if (virDomainSetMemoryFlags((virDomainPtr)ctx->domain, mem_kb, flags) < 0) { SET_VIR_ERROR("virt_setmem"); return false; }
+    return true;
+}
+EXPORT_API bool virt_setdesc(struct virt_ctx *ctx, const char *desc) {
+    if (!ctx || !ctx->virt_conn || !ctx->domain ) { set_lasterror("NULL pointer"); return false; }
+    unsigned int flags = VIR_DOMAIN_AFFECT_CONFIG;
+    if (guest_is_running(ctx)) { flags |= VIR_DOMAIN_AFFECT_LIVE; }
+    if (virDomainSetMetadata((virDomainPtr)ctx->domain, VIR_DOMAIN_METADATA_DESCRIPTION, desc, NULL, NULL, flags) < 0) { SET_VIR_ERROR("virt_setdesc"); return false; }
+    return true;
 }

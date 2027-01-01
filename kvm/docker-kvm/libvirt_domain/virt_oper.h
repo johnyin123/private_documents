@@ -125,6 +125,10 @@ EXPORT_API bool virt_ctx_init(struct virt_ctx *ctx, const char *uri, const char 
 EXPORT_API bool virt_node_info(struct virt_ctx *ctx, struct nodeinfo_t *info);
 EXPORT_API void virt_ctx_cleanup(struct virt_ctx *ctx);
 EXPORT_API bool virt_domxml(struct virt_ctx *ctx, char *xml, size_t len);
+EXPORT_API bool virt_start(struct virt_ctx *ctx);
+EXPORT_API bool virt_stop(struct virt_ctx *ctx);
+EXPORT_API bool virt_poweroff(struct virt_ctx *ctx);
+EXPORT_API bool virt_reset(struct virt_ctx *ctx);
 EXPORT_API bool virt_define(struct virt_ctx *ctx, const char *xml);
 EXPORT_API bool virt_destroy(struct virt_ctx *ctx);
 EXPORT_API bool virt_attach(struct virt_ctx *ctx, const char *xml);
@@ -135,6 +139,9 @@ EXPORT_API bool virt_vol_del(struct virt_ctx *ctx, const char *path);
 EXPORT_API bool get_domain_info(struct virt_ctx *ctx, struct domain_t *out);
 EXPORT_API const char *virt_strerror();
 EXPORT_API void refresh_all_pool(struct virt_ctx *ctx);
+EXPORT_API bool virt_setcpu(struct virt_ctx *ctx, unsigned int vcpus);
+EXPORT_API bool virt_setmem(struct virt_ctx *ctx, unsigned int mem_mb);
+EXPORT_API bool virt_setdesc(struct virt_ctx *ctx, const char *desc);
 EXPORT_API bool guest_is_running(struct virt_ctx *ctx);
 #ifdef BUILDING_LIBRARY
 void set_lasterror(const char *fmt, ...);

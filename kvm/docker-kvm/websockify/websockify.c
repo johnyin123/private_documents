@@ -65,7 +65,7 @@ static int on_ws(struct lws *wsi, enum lws_callback_reasons reason, void *user, 
                 return -1;
             }
             break;
-        case LWS_CALLBACK_RECEIVE: 
+        case LWS_CALLBACK_RECEIVE:
             if (!sess || !sess->unix_wsi) { return -1; }
             if (rb_put(&sess->ws_to_unix, in, len) != len) {
                 log_error("ws_to_backend queue full or OOM");

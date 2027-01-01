@@ -45,8 +45,8 @@ static inline void usage(const char *prog) {
         "Usage: %s\n"
         "    -l|--listen   <ip str> listen ip, default 127.0.0.1\n"
         "    -p|--port     <int>    listen port, default 18080\n"
-        "    -u|--sock     <path>   unix socket forward to\n" 
-        "    -t|--token *  <path>   unix socket forward to\n" 
+        "    -u|--sock     <path>   unix socket forward to\n"
+        "    -t|--token *  <path>   unix socket forward to\n"
         "    -h|--help help\n"
         "    --version\n"
         , prog);

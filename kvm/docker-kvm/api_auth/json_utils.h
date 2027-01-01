@@ -59,7 +59,7 @@ typedef struct {
     jsmntype_t type; // JSMN_STRING, JSMN_PRIMITIVE, JSMN_OBJECT, or JSMN_ARRAY
 } json_slice_t;
 #define JSON_ARRAY_MAX_LINES      5000
-/* 1 + 2N, perline N(col)element, and tokens=(2N+1)*LINES */ 
+/* 1 + 2N, perline N(col)element, and tokens=(2N+1)*LINES */
 static inline int query_record(const char *json, size_t json_len, const char *key1, const char *val1, const char *key2, const char *val2, json_slice_t *out_record) {
     if (!json || !key1 || !val1 || !out_record) { return -1; }
     if ((key2 && !val2) || (!key2 && val2)) { return -2; }

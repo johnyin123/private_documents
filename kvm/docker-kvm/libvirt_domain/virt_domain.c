@@ -16,7 +16,7 @@ static void pick_next_dev(uint32_t mask, const char *prefix, int max_devs, char 
     out[0] = '\0';
 }
 EXPORT_API bool get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
-    if (!ctx || !ctx->domain || !out ) { set_lasterror("NULL pointer"); return false; }
+    if (!ctx || !ctx->virt_conn || !ctx->domain || !out ) { set_lasterror("NULL pointer"); return false; }
     if (ctx->xml_doc) { xmlFreeDoc((xmlDocPtr)ctx->xml_doc); ctx->xml_doc = NULL; }
     str_view_t buf;
     *out = (struct domain_t){0};

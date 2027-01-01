@@ -10,7 +10,7 @@ BUILD_DIR   := python-build
 SRCS = config.py meta.py template.py vm_attach.py vmmanager.py database.py \
        main.py utils.py vm_create.py virt_oper.py vm_clone.py vm_migrate.py \
        vm_detach.py vm_delete.py vm_domxml.py vm_display.py websocket_pre.py \
-       webutils.py flask_app.py
+       vm_start.py vm_modify.py webutils.py flask_app.py
 
 LIBS = $(patsubst %.py, %.so, $(SRCS))
 
@@ -39,7 +39,7 @@ $(BUILD_DIR)/%.c: %.py
 	$(Q)$(CC) $(CFLAGS) $(LDFLAGS) $< -o $@
 	$(call msg,strip,$@)
 	$(Q)$(STRIP) $@
-	$(Q)chmod 644 $@ 
+	$(Q)chmod 644 $@
 	@printf "\033[1;33m  BUILD $@ SUCCESS\n\033[m"
 
 .PHONY: all clean

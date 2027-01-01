@@ -45,7 +45,7 @@ struct option opt_long[] = {
 static inline void usage(const char *prog) {
     fprintf(stderr,
         "Usage: %s\n"
-        "    -u|--sock     <path>   unix socket, default " UNIX_SOCK "\n" 
+        "    -u|--sock     <path>   unix socket, default " UNIX_SOCK "\n"
         "    -h|--help help\n"
         "    --version\n"
         , prog);
@@ -88,7 +88,7 @@ static inline void parse_env(struct env_store_t *env) {
             next = skip_ws(next);
         }
         // Save valid KEY=VALUE lines (ignoring empty lines and comments)
-        line=skip_ws(line); 
+        line=skip_ws(line);
         if (*line != '\0' && *line != '#' && strchr(line, '=') != NULL) {
             env->envp[count++] = line;
         }
