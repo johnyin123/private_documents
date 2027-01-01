@@ -1,9 +1,12 @@
-#include <stdlib.h>
-#include "virt_oper.h"
 #include "utils.h"
+#include "virt_oper.h"
 #include <libvirt/libvirt.h>
 #include <libvirt/virterror.h>
 #include <libxml/parser.h>
+#include <libxml/xpath.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifdef BUILDING_LIBRARY
 int log_level = LOG_ERR;
@@ -30,8 +33,6 @@ EXPORT_API bool init_virt() {
 }
 static _Thread_local char last_error_buf[LAST_ERROR_BUF_SIZE] = {0};
 EXPORT_API const char *virt_strerror() { return last_error_buf; }
-#include <stdarg.h>
-#include <stdio.h>
 void set_lasterror(const char *fmt, ...) {
     if (fmt == NULL) { last_error_buf[0] = '\0'; return; }
     va_list args;
@@ -50,6 +51,7 @@ EXPORT_API void virt_ctx_cleanup(struct virt_ctx *ctx) {
     if (ctx->xml_doc) { xmlFreeDoc((xmlDocPtr)ctx->xml_doc); }
     if (ctx->domain) { virDomainFree((virDomainPtr)ctx->domain); }
     if (ctx->virt_conn) { virConnectClose((virConnectPtr)ctx->virt_conn); }
+    *ctx = (struct virt_ctx){0};
 }
 EXPORT_API bool virt_ctx_init(struct virt_ctx *ctx, const char *uri, const char *uuid) {
     if (!uri || !ctx) { set_lasterror("NULL pointer"); return false; }
@@ -87,8 +89,56 @@ EXPORT_API bool virt_node_info(struct virt_ctx *ctx, struct nodeinfo_t *info) {
     if ((info->totalvm = virConnectListAllDomains((virConnectPtr)ctx->virt_conn, NULL, 0)) < 0) { SET_VIR_ERROR("virt_node_info totalvm"); return false; }
     return true;
 }
+static int disk_count(struct virt_ctx *ctx) {
+    char *xml_desc = virDomainGetXMLDesc((virDomainPtr)ctx->domain, VIR_DOMAIN_XML_SECURE);
+    if (!xml_desc) { SET_VIR_ERROR("virDomainGetXMLDesc %s", ctx->uuid); return 0; }
+    //xml_doc already in use
+    if (ctx->xml_doc) { xmlFreeDoc((xmlDocPtr)ctx->xml_doc); }
+    if (NULL == (ctx->xml_doc = xmlReadMemory(xml_desc, (int)strlen(xml_desc), "domain.xml", NULL, 0))) { SET_XML_ERROR("xmlReadMemory %s", ctx->uuid); }
+    free(xml_desc);
+    if (!ctx->xml_doc) { return 0; };
+    xmlXPathContextPtr xml_ctx = xmlXPathNewContext((xmlDocPtr)ctx->xml_doc);
+    xmlXPathObjectPtr disks_obj = xmlXPathEvalExpression(BAD_CAST "//devices/disk", xml_ctx);
+    int count = disks_obj ? disks_obj->nodesetval->nodeNr : 0;
+    if (disks_obj) { xmlXPathFreeObject(disks_obj); }
+    xmlXPathFreeContext(xml_ctx);
+    return count;
+}
+static int net_count(struct virt_ctx *ctx) {
+    char *xml_desc = virDomainGetXMLDesc((virDomainPtr)ctx->domain, VIR_DOMAIN_XML_SECURE);
+    if (!xml_desc) { SET_VIR_ERROR("virDomainGetXMLDesc %s", ctx->uuid); return 0; }
+    //xml_doc already in use
+    if (ctx->xml_doc) { xmlFreeDoc((xmlDocPtr)ctx->xml_doc); }
+    if (NULL == (ctx->xml_doc = xmlReadMemory(xml_desc, (int)strlen(xml_desc), "domain.xml", NULL, 0))) { SET_XML_ERROR("xmlReadMemory %s", ctx->uuid); }
+    free(xml_desc);
+    if (!ctx->xml_doc) { return 0; };
+    xmlXPathContextPtr xml_ctx = xmlXPathNewContext((xmlDocPtr)ctx->xml_doc);
+    xmlXPathObjectPtr nets_obj = xmlXPathEvalExpression(BAD_CAST "//devices/interface", xml_ctx);
+    int count = nets_obj ?  nets_obj->nodesetval->nodeNr: 0;
+    if (nets_obj) { xmlXPathFreeObject(nets_obj); }
+    xmlXPathFreeContext(xml_ctx);
+    return count;
+}
+static bool check_node(const char *xml, const char *str) {
+    xmlDocPtr doc = xmlReadMemory(xml, (int)strlen(xml), "noname.xml", NULL, 0);
+    if (doc == NULL) { return false; }
+    xmlNodePtr cur = xmlDocGetRootElement(doc);
+    bool state = false;
+    if (cur != NULL && cur->type == XML_ELEMENT_NODE) {
+        if (xmlStrEqual(cur->name, BAD_CAST str)) { state = true; }
+    }
+    xmlFreeDoc(doc);
+    return state;
+}
 EXPORT_API bool virt_attach(struct virt_ctx *ctx, const char *xml) {
     if (!ctx || !ctx->virt_conn || !ctx->domain || !xml) { set_lasterror("NULL pointer"); return false; }
+    if (check_node(xml, "disk")) {
+        if (disk_count(ctx) >= MAX_DISKS) { set_lasterror("Max(%d) disk exceed", MAX_DISKS); return false; }
+    }
+    else if (check_node(xml, "interface")) {
+        if (net_count(ctx) >= MAX_NETS) { set_lasterror("Max(%d) net exceed", MAX_NETS); return false; }
+    }
+    else { set_lasterror("dev unknown"); return false; }
     unsigned int flags = VIR_DOMAIN_AFFECT_CONFIG;
     if (guest_is_running(ctx)) { flags |= VIR_DOMAIN_AFFECT_LIVE; }
     if (virDomainAttachDeviceFlags((virDomainPtr)ctx->domain, xml, flags) < 0) {
@@ -204,7 +254,7 @@ EXPORT_API bool virt_setmem(struct virt_ctx *ctx, unsigned int mem_mb) {
     return true;
 }
 EXPORT_API bool virt_setdesc(struct virt_ctx *ctx, const char *desc) {
-    if (!ctx || !ctx->virt_conn || !ctx->domain ) { set_lasterror("NULL pointer"); return false; }
+    if (!ctx || !ctx->virt_conn || !ctx->domain || !desc) { set_lasterror("NULL pointer"); return false; }
     unsigned int flags = VIR_DOMAIN_AFFECT_CONFIG;
     if (guest_is_running(ctx)) { flags |= VIR_DOMAIN_AFFECT_LIVE; }
     if (virDomainSetMetadata((virDomainPtr)ctx->domain, VIR_DOMAIN_METADATA_DESCRIPTION, desc, NULL, NULL, flags) < 0) { SET_VIR_ERROR("virt_setdesc"); return false; }

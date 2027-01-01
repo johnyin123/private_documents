@@ -29,6 +29,8 @@ EXPORT_API bool get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
     }
     char *xml_desc = virDomainGetXMLDesc((virDomainPtr)ctx->domain, VIR_DOMAIN_XML_SECURE);
     if (!xml_desc) { SET_VIR_ERROR("virDomainGetXMLDesc %s", ctx->uuid); return false; }
+    //xml_doc already in use
+    if (ctx->xml_doc) { xmlFreeDoc((xmlDocPtr)ctx->xml_doc); }
     if (NULL == (ctx->xml_doc = xmlReadMemory(xml_desc, (int)strlen(xml_desc), "domain.xml", NULL, 0))) { SET_XML_ERROR("xmlReadMemory %s", ctx->uuid); }
     free(xml_desc);
     if (!ctx->xml_doc) { return false; };
