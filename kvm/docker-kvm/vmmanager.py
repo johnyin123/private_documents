@@ -35,12 +35,6 @@ class VMManager:
         raise utils.APIException(f'vm {uuid} {dev} nofound')
 
     @staticmethod
-    def ctrl_url(method:str, host:utils.AttrDict, uuid:str, epoch:str)->str:
-        tmout = int((int(epoch) - datetime.datetime.now().timestamp()) // 60)
-        access_tok = utils.secure_link(host.get('name'), uuid, config.CTRL_KEY, tmout)
-        return utils.return_ok('ctrl ui', uuid=uuid, url=config.USER_PANEL, token=access_tok, expire=f'{datetime.datetime.fromtimestamp(int(epoch))}')
-
-    @staticmethod
     def blksize(method:str, host:utils.AttrDict, uuid:str, dev:str)->str:
          with webutils.libvirt_connect(host.get('url')) as conn:
             dom = conn.lookupByUUIDString(uuid)
