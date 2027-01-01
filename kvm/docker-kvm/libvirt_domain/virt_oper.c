@@ -89,33 +89,17 @@ EXPORT_API bool virt_node_info(struct virt_ctx *ctx, struct nodeinfo_t *info) {
     if ((info->totalvm = virConnectListAllDomains((virConnectPtr)ctx->virt_conn, NULL, 0)) < 0) { SET_VIR_ERROR("virt_node_info totalvm"); return false; }
     return true;
 }
-static int disk_count(struct virt_ctx *ctx) {
+static int dom_obj_count(struct virt_ctx *ctx, const char *expr) {
     char *xml_desc = virDomainGetXMLDesc((virDomainPtr)ctx->domain, VIR_DOMAIN_XML_SECURE);
     if (!xml_desc) { SET_VIR_ERROR("virDomainGetXMLDesc %s", ctx->uuid); return 0; }
-    //xml_doc already in use
-    if (ctx->xml_doc) { xmlFreeDoc((xmlDocPtr)ctx->xml_doc); }
-    if (NULL == (ctx->xml_doc = xmlReadMemory(xml_desc, (int)strlen(xml_desc), "domain.xml", NULL, 0))) { SET_XML_ERROR("xmlReadMemory %s", ctx->uuid); }
+    xmlDocPtr xml_doc = xmlReadMemory(xml_desc, (int)strlen(xml_desc), "domain.xml", NULL, 0);
     free(xml_desc);
-    if (!ctx->xml_doc) { return 0; };
-    xmlXPathContextPtr xml_ctx = xmlXPathNewContext((xmlDocPtr)ctx->xml_doc);
-    xmlXPathObjectPtr disks_obj = xmlXPathEvalExpression(BAD_CAST "//devices/disk", xml_ctx);
-    int count = disks_obj ? disks_obj->nodesetval->nodeNr : 0;
-    if (disks_obj) { xmlXPathFreeObject(disks_obj); }
-    xmlXPathFreeContext(xml_ctx);
-    return count;
-}
-static int net_count(struct virt_ctx *ctx) {
-    char *xml_desc = virDomainGetXMLDesc((virDomainPtr)ctx->domain, VIR_DOMAIN_XML_SECURE);
-    if (!xml_desc) { SET_VIR_ERROR("virDomainGetXMLDesc %s", ctx->uuid); return 0; }
-    //xml_doc already in use
-    if (ctx->xml_doc) { xmlFreeDoc((xmlDocPtr)ctx->xml_doc); }
-    if (NULL == (ctx->xml_doc = xmlReadMemory(xml_desc, (int)strlen(xml_desc), "domain.xml", NULL, 0))) { SET_XML_ERROR("xmlReadMemory %s", ctx->uuid); }
-    free(xml_desc);
-    if (!ctx->xml_doc) { return 0; };
-    xmlXPathContextPtr xml_ctx = xmlXPathNewContext((xmlDocPtr)ctx->xml_doc);
-    xmlXPathObjectPtr nets_obj = xmlXPathEvalExpression(BAD_CAST "//devices/interface", xml_ctx);
-    int count = nets_obj ?  nets_obj->nodesetval->nodeNr: 0;
-    if (nets_obj) { xmlXPathFreeObject(nets_obj); }
+    if (!xml_doc) { SET_XML_ERROR("xmlReadMemory %s", ctx->uuid); return 0; };
+    xmlXPathContextPtr xml_ctx = xmlXPathNewContext(xml_doc);
+    xmlXPathObjectPtr obj = xmlXPathEvalExpression(BAD_CAST expr, xml_ctx);
+    int count = obj ?  obj->nodesetval->nodeNr: 0;
+    if (obj) { xmlXPathFreeObject(obj); }
+    xmlFreeDoc(xml_doc);
     xmlXPathFreeContext(xml_ctx);
     return count;
 }
@@ -133,10 +117,10 @@ static bool check_node(const char *xml, const char *str) {
 EXPORT_API bool virt_attach(struct virt_ctx *ctx, const char *xml) {
     if (!ctx || !ctx->virt_conn || !ctx->domain || !xml) { set_lasterror("NULL pointer"); return false; }
     if (check_node(xml, "disk")) {
-        if (disk_count(ctx) >= MAX_DISKS) { set_lasterror("Max(%d) disk exceed", MAX_DISKS); return false; }
+        if (dom_obj_count(ctx, "//devices/disk") >= MAX_DISKS) { set_lasterror("Max(%d) disk exceed", MAX_DISKS); return false; }
     }
     else if (check_node(xml, "interface")) {
-        if (net_count(ctx) >= MAX_NETS) { set_lasterror("Max(%d) net exceed", MAX_NETS); return false; }
+        if (dom_obj_count(ctx, "//devices/interface") >= MAX_NETS) { set_lasterror("Max(%d) net exceed", MAX_NETS); return false; }
     }
     else { set_lasterror("dev unknown"); return false; }
     unsigned int flags = VIR_DOMAIN_AFFECT_CONFIG;
