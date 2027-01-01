@@ -3,7 +3,7 @@
 import logging, ctypes, typing, types
 logger = logging.getLogger(__name__)
 
-VIR_UUID_STRING_BUFLEN : typing.Final[int] =  37
+MAX_SNAPSHOT           : typing.Final[int] =  16
 MAX_DISKS              : typing.Final[int] =  16
 MAX_NETS               : typing.Final[int] =  4
 DISK_DEV_LEN           : typing.Final[int] =  4
@@ -45,14 +45,12 @@ class StrView(ctypes.Structure):
 
 class VirtCtx(ctypes.Structure):
     _fields_ = [
-        ("virt_conn", ctypes.c_void_p),
-        ("domain",    ctypes.c_void_p),
-        ("xml_doc",   ctypes.c_void_p),
-        ("uuid",      ctypes.c_char * VIR_UUID_STRING_BUFLEN),
+        ("conn",           ctypes.c_void_p),
+        ("domain",         ctypes.c_void_p),
+        ("xml_doc",        ctypes.c_void_p),
+        ("snapshot_count", ctypes.c_int),
+        ("snapshot_names", ctypes.c_char_p * MAX_SNAPSHOT),
     ]
-    @property
-    def uuid(self) -> str:
-        return self.uuid.decode("utf-8", errors="replace")
 
 class NodeInfo(ctypes.Structure):
     _fields_ = [
@@ -148,7 +146,7 @@ _lib.virt_ctx_init.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p, ctypes
 _lib.virt_ctx_init.restype = ctypes.c_bool
 _lib.virt_node_info.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(NodeInfo) ]
 _lib.virt_node_info.restype = ctypes.c_bool
-_lib.virt_ctx_cleanup.argtypes = [ctypes.POINTER(VirtCtx)]
+_lib.virt_ctx_cleanup.argtypes = [ ctypes.POINTER(VirtCtx) ]
 _lib.virt_ctx_cleanup.restype = None
 _lib.virt_domxml.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p, ctypes.c_size_t ]
 _lib.virt_domxml.restype = ctypes.c_bool
@@ -170,11 +168,13 @@ _lib.virt_detach.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_detach.restype = ctypes.c_bool
 _lib.virt_clone.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p]
 _lib.virt_clone.restype  = ctypes.c_bool
-_lib.virt_migrate.argtypes = [ctypes.POINTER(VirtCtx), ctypes.POINTER(VirtCtx)]
+_lib.virt_migrate.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(VirtCtx) ]
 _lib.virt_migrate.restype  = ctypes.c_bool
-_lib.get_domain_info.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(DomainT)]
+_lib.get_domain_info.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(DomainT) ]
 _lib.get_domain_info.restype  = ctypes.c_bool
-_lib.virt_vol_del.argtypes = [ctypes.POINTER(VirtCtx), ctypes.c_char_p]
+_lib.virt_snapshot_list.argtypes = [ ctypes.POINTER(ctypes.POINTER(ctypes.c_char_p)), ctypes.POINTER(ctypes.c_int) ]
+_lib.virt_snapshot_list.restype = ctypes.c_bool
+_lib.virt_vol_del.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_vol_del.restype  = ctypes.c_bool
 _lib.guest_is_runningargtypes = [ ctypes.POINTER(VirtCtx) ]
 _lib.guest_is_running.restype = ctypes.c_bool
@@ -298,3 +298,10 @@ class VirtContext:
     def setdesc(self, desc:str) -> None:
         if not _lib.virt_setdesc(self._ptr, desc):
             raise VirtError(f'setdesc failed {virt_strerror()}')
+
+    def get_snapshot_names() -> list[str]:
+        names_ptr = ctypes.POINTER(ctypes.c_char_p)()
+        count = ctypes.c_int(0)
+        if not _lib.virt_snapshot_list(ctypes.byref(names_ptr), ctypes.byref(count)):
+            raise VirtError(f'snapshot list {virt_strerror()}')
+        return [names_ptr[i].decode("utf-8") for i in range(count.value)]

@@ -45,6 +45,7 @@ extern "C" {
 #ifndef LAST_ERROR_BUF_SIZE
 #define LAST_ERROR_BUF_SIZE    512
 #endif
+#define MAX_SNAPSHOT  16
 #define MAX_DISKS     16
 #define MAX_NETS      4
 #define DISK_DEV_LEN  4
@@ -52,10 +53,11 @@ extern "C" {
 #include <time.h>
 typedef struct { const char *ptr; size_t len; } str_view_t;
 struct virt_ctx {
-    void *virt_conn;
+    void *conn;
     void *domain;
     void *xml_doc;
-    char uuid[VIR_UUID_STRING_BUFLEN];
+    int snapshot_count;
+    char *snapshot_names[MAX_SNAPSHOT];
 };
 #ifndef HOST_NAME_MAX
 #define HOST_NAME_MAX       64

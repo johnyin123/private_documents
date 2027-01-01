@@ -100,19 +100,19 @@ static char *rewrite_domain_xml(const char *xml_str, const char *new_uuid, const
     return (char *)out_xml;
 }
 EXPORT_API bool virt_clone(struct virt_ctx *ctx, const char *new_uuid) {
-    if (!ctx || !ctx->virt_conn || !ctx->domain || !new_uuid ) { set_lasterror("NULL pointer"); return false; }
+    if (!ctx || !ctx->conn || !ctx->domain || !new_uuid ) { set_lasterror("NULL pointer"); return false; }
     int ret = false, cloned = 0;
     struct domain_t out = {0};
     struct cloned_disk_t disks[MAX_DISKS] = {0};
     char *src_xml = NULL, *dst_xml = NULL;
     virDomainPtr dst_dom = NULL;
     if (!get_domain_info(ctx, &out)) { return false; }
-    if (out.state != VIR_DOMAIN_SHUTOFF) { set_lasterror("domain %s not shutoff", ctx->uuid); return false; }
+    if (out.state != VIR_DOMAIN_SHUTOFF) { set_lasterror("domain not shutoff"); return false; }
     refresh_all_pool(ctx);
     for (int i = 0; i < out.disk_count; i++) {
         if (out.disks[i].type != D_DEV_DISK) { continue; }
         disks[cloned].old_vol = out.disks[i].vol;
-        disks[cloned].vol = clone_volume((virConnectPtr)ctx->virt_conn, &out.disks[i], new_uuid, &disks[cloned].new_path);
+        disks[cloned].vol = clone_volume((virConnectPtr)ctx->conn, &out.disks[i], new_uuid, &disks[cloned].new_path);
         if (!disks[cloned].vol) { goto cleanup; }
         cloned++;
     }
@@ -121,7 +121,7 @@ EXPORT_API bool virt_clone(struct virt_ctx *ctx, const char *new_uuid) {
         goto cleanup;
     }
     if (!(dst_xml = rewrite_domain_xml(src_xml, new_uuid, disks, cloned))) { goto cleanup; }
-    if (!(dst_dom = virDomainDefineXML((virConnectPtr)ctx->virt_conn, dst_xml))) {
+    if (!(dst_dom = virDomainDefineXML((virConnectPtr)ctx->conn, dst_xml))) {
         SET_VIR_ERROR("virDomainDefineXML[%s]", new_uuid);
         goto cleanup;
     }

@@ -16,7 +16,7 @@ static void pick_next_dev(uint32_t mask, const char *prefix, int max_devs, char 
     out[0] = '\0';
 }
 EXPORT_API bool get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
-    if (!ctx || !ctx->virt_conn || !ctx->domain || !out ) { set_lasterror("NULL pointer"); return false; }
+    if (!ctx || !ctx->conn || !ctx->domain || !out ) { set_lasterror("NULL pointer"); return false; }
     if (ctx->xml_doc) { xmlFreeDoc((xmlDocPtr)ctx->xml_doc); ctx->xml_doc = NULL; }
     str_view_t buf;
     *out = (struct domain_t){0};
@@ -28,14 +28,14 @@ EXPORT_API bool get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
         out->maxmem  = (uint32_t)info.maxMem;
     }
     char *xml_desc = virDomainGetXMLDesc((virDomainPtr)ctx->domain, VIR_DOMAIN_XML_SECURE);
-    if (!xml_desc) { SET_VIR_ERROR("virDomainGetXMLDesc %s", ctx->uuid); return false; }
+    if (!xml_desc) { SET_VIR_ERROR("virDomainGetXMLDesc"); return false; }
     //xml_doc already in use
     if (ctx->xml_doc) { xmlFreeDoc((xmlDocPtr)ctx->xml_doc); }
-    if (NULL == (ctx->xml_doc = xmlReadMemory(xml_desc, (int)strlen(xml_desc), "domain.xml", NULL, 0))) { SET_XML_ERROR("xmlReadMemory %s", ctx->uuid); }
+    if (NULL == (ctx->xml_doc = xmlReadMemory(xml_desc, (int)strlen(xml_desc), "domain.xml", NULL, 0))) { SET_XML_ERROR("xmlReadMemory"); }
     free(xml_desc);
     if (!ctx->xml_doc) { return false; };
     xmlXPathContextPtr xml_ctx = xmlXPathNewContext((xmlDocPtr)ctx->xml_doc);
-    if (!xml_ctx) { SET_XML_ERROR("xmlXPathNewContext %s", ctx->uuid); return false; }
+    if (!xml_ctx) { SET_XML_ERROR("xmlXPathNewContext"); return false; }
     //xmlXPathRegisterNs(xml_ctx, BAD_CAST "mdconfig", BAD_CAST "urn:iso-meta");
     out->meta.vm_ipaddr = xpath_get_view(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/*[local-name()='vm_ipaddr']");
     out->meta.vm_gateway = xpath_get_view(xml_ctx, NULL, "/domain/metadata/*[local-name()='meta']/*[local-name()='vm_gateway']");
