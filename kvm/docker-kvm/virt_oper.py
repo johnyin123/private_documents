@@ -166,17 +166,17 @@ _lib.virt_attach.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_attach.restype = ctypes.c_bool
 _lib.virt_detach.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_detach.restype = ctypes.c_bool
-_lib.virt_clone.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p]
+_lib.virt_clone.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_clone.restype  = ctypes.c_bool
 _lib.virt_migrate.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(VirtCtx) ]
 _lib.virt_migrate.restype  = ctypes.c_bool
-_lib.get_domain_info.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(DomainT) ]
+_lib.get_domain_info.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(DomainT), ctypes.c_char_p ]
 _lib.get_domain_info.restype  = ctypes.c_bool
-_lib.virt_snapshot_add.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p]
+_lib.virt_snapshot_add.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_snapshot_add.restype  = ctypes.c_bool
-_lib.virt_snapshot_del.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p]
+_lib.virt_snapshot_del.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_snapshot_del.restype  = ctypes.c_bool
-_lib.virt_snapshot_revert.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p]
+_lib.virt_snapshot_revert.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_snapshot_revert.restype  = ctypes.c_bool
 _lib.virt_snapshot_list.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(ctypes.POINTER(ctypes.c_char_p)), ctypes.POINTER(ctypes.c_int) ]
 _lib.virt_snapshot_list.restype = ctypes.c_bool
@@ -281,9 +281,9 @@ class VirtContext:
             raise VirtError(f'Failed get node info {virt_strerror()}')
         return info.to_dict()
 
-    def get_domain_info(self) -> dict:
+    def get_domain_info(self, uuid: str | None = None) -> dict:
         info = DomainT()
-        if not _lib.get_domain_info(self._ptr, ctypes.byref(info)):
+        if not _lib.get_domain_info(self._ptr, ctypes.byref(info), uuid.encode("utf-8") if uuid is not None else None):
             raise VirtError(f'Failed get domain info {virt_strerror()}')
         return info.to_dict()
 

@@ -106,7 +106,7 @@ EXPORT_API bool virt_clone(struct virt_ctx *ctx, const char *new_uuid) {
     struct cloned_disk_t disks[MAX_DISKS] = {0};
     char *src_xml = NULL, *dst_xml = NULL;
     virDomainPtr dst_dom = NULL;
-    if (!get_domain_info(ctx, &out)) { return false; }
+    if (!get_domain_info(ctx, &out, NULL)) { return false; }
     if (out.state != VIR_DOMAIN_SHUTOFF) { set_lasterror("domain not shutoff"); return false; }
     refresh_all_pool(ctx);
     for (int i = 0; i < out.disk_count; i++) {

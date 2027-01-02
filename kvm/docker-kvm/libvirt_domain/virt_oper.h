@@ -141,7 +141,7 @@ EXPORT_API bool virt_detach(struct virt_ctx *ctx, const char *xml);
 EXPORT_API bool virt_clone(struct virt_ctx *ctx, const char *new_uuid);
 EXPORT_API bool virt_migrate(struct virt_ctx *src_ctx, struct virt_ctx *dst_ctx);
 EXPORT_API bool virt_vol_del(struct virt_ctx *ctx, const char *path);
-EXPORT_API bool get_domain_info(struct virt_ctx *ctx, struct domain_t *out);
+EXPORT_API bool get_domain_info(struct virt_ctx *ctx, struct domain_t *out, const char *uuid);
 EXPORT_API const char *virt_strerror();
 EXPORT_API void refresh_all_pool(struct virt_ctx *ctx);
 EXPORT_API bool virt_setcpu(struct virt_ctx *ctx, unsigned int vcpus);

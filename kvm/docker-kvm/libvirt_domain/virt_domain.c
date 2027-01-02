@@ -15,9 +15,11 @@ static void pick_next_dev(uint32_t mask, const char *prefix, int max_devs, char 
     }
     out[0] = '\0';
 }
-EXPORT_API bool get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
-    if (!ctx || !ctx->conn || !ctx->domain || !out ) { set_lasterror("NULL pointer"); return false; }
-    if (ctx->xml_doc) { xmlFreeDoc((xmlDocPtr)ctx->xml_doc); ctx->xml_doc = NULL; }
+EXPORT_API bool get_domain_info(struct virt_ctx *ctx, struct domain_t *out, const char *uuid) {
+    if (!ctx || !ctx->conn || !out || !uuid) { set_lasterror("NULL pointer"); return false; }
+    if (ctx->domain) { virDomainFree((virDomainPtr)ctx->domain); }
+    if ((ctx->domain = virDomainLookupByUUIDString((virConnectPtr)ctx->conn, uuid)) == NULL) { SET_VIR_ERROR("domain_info %s", uuid); return false; }
+    if (ctx->xml_doc) { xmlFreeDoc((xmlDocPtr)ctx->xml_doc); }
     str_view_t buf;
     *out = (struct domain_t){0};
     virDomainInfo info;
