@@ -172,8 +172,16 @@ _lib.virt_migrate.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(VirtCtx) 
 _lib.virt_migrate.restype  = ctypes.c_bool
 _lib.get_domain_info.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(DomainT) ]
 _lib.get_domain_info.restype  = ctypes.c_bool
-_lib.virt_snapshot_list.argtypes = [ ctypes.POINTER(ctypes.POINTER(ctypes.c_char_p)), ctypes.POINTER(ctypes.c_int) ]
+_lib.virt_snapshot_add.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p]
+_lib.virt_snapshot_add.restype  = ctypes.c_bool
+_lib.virt_snapshot_del.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p]
+_lib.virt_snapshot_del.restype  = ctypes.c_bool
+_lib.virt_snapshot_revert.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p]
+_lib.virt_snapshot_revert.restype  = ctypes.c_bool
+_lib.virt_snapshot_list.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(ctypes.POINTER(ctypes.c_char_p)), ctypes.POINTER(ctypes.c_int) ]
 _lib.virt_snapshot_list.restype = ctypes.c_bool
+_lib.virt_snapshot_curr.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p, ctypes.c_size_t ]
+_lib.virt_snapshot_curr.restype  = ctypes.c_bool
 _lib.virt_vol_del.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_vol_del.restype  = ctypes.c_bool
 _lib.guest_is_runningargtypes = [ ctypes.POINTER(VirtCtx) ]
@@ -299,9 +307,27 @@ class VirtContext:
         if not _lib.virt_setdesc(self._ptr, desc):
             raise VirtError(f'setdesc failed {virt_strerror()}')
 
-    def get_snapshot_names() -> list[str]:
+    def snapshot_add(self, name:str) -> None:
+        if not _lib.virt_snapshot_add(self._ptr, name.encode("utf-8")):
+            raise VirtError(f'snapshot add failed {virt_strerror()}')
+
+    def snapshot_del(self, name:str) -> None:
+        if not _lib.virt_snapshot_del(self._ptr, name.encode("utf-8")):
+            raise VirtError(f'snapshot del failed {virt_strerror()}')
+
+    def snapshot_revert(self, name:str) -> None:
+        if not _lib.virt_snapshot_revert(self._ptr, name.encode("utf-8")):
+            raise VirtError(f'snapshot revert failed {virt_strerror()}')
+
+    def get_snapshot_names(self) -> list[str]:
         names_ptr = ctypes.POINTER(ctypes.c_char_p)()
         count = ctypes.c_int(0)
-        if not _lib.virt_snapshot_list(ctypes.byref(names_ptr), ctypes.byref(count)):
+        if not _lib.virt_snapshot_list(self._ptr, ctypes.byref(names_ptr), ctypes.byref(count)):
             raise VirtError(f'snapshot list {virt_strerror()}')
         return [names_ptr[i].decode("utf-8") for i in range(count.value)]
+
+    def snapshot_current(self) -> str | None:
+        buf = ctypes.create_string_buffer(128)
+        if not _lib.virt_snapshot_curr(self._ptr, buf, len(buf)):
+            return None
+        return buf.value.decode("utf-8")
