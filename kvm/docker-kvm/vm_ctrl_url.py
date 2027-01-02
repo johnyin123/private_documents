@@ -8,7 +8,7 @@ def ctrl_url(hostname:str, uuid:str):
     try:
         epoch = flask.request.args.get("epoch", default=0, type=int)
         if epoch <= 0:
-            raise utils.APIException(f'epoch {epoch} error for {uuid}') 
+            raise utils.APIException(f'epoch {epoch} error for {uuid}')
         host = get_host().get_one(name=hostname)
         tmout = int((epoch - datetime.datetime.now().timestamp()) // 60)
         access_tok = utils.secure_link(host.get('name'), uuid, config.CTRL_KEY, tmout)
