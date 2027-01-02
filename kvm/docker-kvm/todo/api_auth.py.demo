@@ -157,7 +157,7 @@ objectClass: organizationalPerson
 objectClass: inetOrgPerson
 objectClass: posixAccount
 objectClass: shadowAccount
-cn: simplekvm 
+cn: simplekvm
 sn: 用户
 telephoneNumber: N/A
 physicalDeliveryOfficeName: 部门

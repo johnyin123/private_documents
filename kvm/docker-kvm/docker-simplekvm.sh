@@ -48,7 +48,7 @@ useradd -u 10001 -m ${username} --home-dir ${USER_HOME}/ --shell /bin/bash || tr
 echo "need jq,socat,qemu-img(qemu-block-extra),ssh(libvirt open),supervisorctl,openssl"
 APT="apt -y ${PROXY:+--option Acquire::http::Proxy=\"${PROXY}\" }--no-install-recommends"
 \${APT} update
-\${APT} install wget jq openssh-client socat qemu-utils qemu-block-extra openssl 
+\${APT} install wget jq openssh-client socat qemu-utils qemu-block-extra openssl
 # \${APT} install libwebsockets19t64
 # \${APT} install libjansson4 libjwt2 libldap2 # for nginx
 # \${APT} install libpython3.13 # for console python3-jwt python3-ldap3

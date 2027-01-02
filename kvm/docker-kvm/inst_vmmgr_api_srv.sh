@@ -2,7 +2,7 @@
 set -o nounset -o pipefail -o errexit
 readonly DIRNAME="$(readlink -f "$(dirname "$0")")"
 readonly SCRIPTNAME=${0##*/}
-VERSION+=("bb33fec5[2026-11-19T14:55:35+08:00]:inst_vmmgr_api_srv.sh")
+VERSION+=("07a620e4[2026-11-19T19:42:23+08:00]:inst_vmmgr_api_srv.sh")
 ################################################################################
 FILTER_CMD="cat"
 LOGFILE=
@@ -16,7 +16,7 @@ usage() {
 ${SCRIPTNAME}
         -c|--docker              for docker env
         -t|--target   * <str>    target directory install apphome
-        -u|--user    <username>  non docker env, username for run/inst app 
+        -u|--user    <username>  non docker env, username for run/inst app
                                  default root
         -q|--quiet
         -l|--log <int> log level
