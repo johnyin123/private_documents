@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from typing import Any, Generator
 from collections.abc import Iterable
-import flask, logging, libvirt, base64, json, contextlib, xml.dom.minidom, functools
+import flask, logging, libvirt, base64, json, contextlib, xml.dom.minidom, functools, copy
 import config, utils
 logger = logging.getLogger(__name__)
 
