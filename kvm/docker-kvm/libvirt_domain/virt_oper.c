@@ -253,3 +253,18 @@ EXPORT_API bool virt_setmeta(struct virt_ctx *ctx, const char *xml) {
     if (virDomainSetMetadata((virDomainPtr)ctx->domain, VIR_DOMAIN_METADATA_ELEMENT, xml, key, uri, flags)  < 0) { SET_VIR_ERROR("virt_metadata"); return false; }
     return true;
 }
+EXPORT_API int list_all_domains(struct virt_ctx *ctx, struct uuid_list_t *out, size_t out_len) {
+    if (!ctx || !ctx->conn || !out || !out_len) { set_lasterror("NULL pointer"); return -1; }
+    virDomainPtr *domains = NULL;
+    int total = virConnectListAllDomains((virConnectPtr)ctx->conn, &domains, 0);
+    if (total < 0) { SET_VIR_ERROR("list_all_domains"); return -1; }
+    size_t written = 0;
+    for (int i = 0; i < total; i++) {
+        if (written < out_len && virDomainGetUUIDString(domains[i], out[written].uuid) == 0) {
+            written++;
+        }
+        virDomainFree(domains[i]);
+    }
+    free(domains);
+    return (int)written;
+}

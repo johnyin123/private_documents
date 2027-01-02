@@ -9,7 +9,7 @@ MAX_NETS               : typing.Final[int] =  4
 DISK_DEV_LEN           : typing.Final[int] =  4
 NODE_MODEL_LEN         : typing.Final[int] =  32
 HOST_NAME_MAX          : typing.Final[int] =  64
-
+VIR_UUID_STRING_BUFLEN : typing.Final[int] =  37
 #const.h disk_device_t
 D_DEV_DISK   : typing.Final[int] = 1
 D_DEV_CDROM  : typing.Final[int] = 2
@@ -138,6 +138,9 @@ class DomainT(ctypes.Structure):
             data["nets"] = data["nets"][: data["net_count"]]
         return data
 
+class uuid_list(ctypes.Structure):
+    _fields_ = [("uuid", ctypes.c_char * VIR_UUID_STRING_BUFLEN)]
+
 # Load shared library and bind signatures
 _lib = ctypes.CDLL("./libvirt_domain.so")
 _lib.init_virt.argtypes = []
@@ -198,6 +201,8 @@ _lib.virt_setmeta.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_setmeta.restype  = ctypes.c_bool
 _lib.virt_strerror.argtypes = []
 _lib.virt_strerror.restype = ctypes.c_char_p
+_lib.list_all_domains.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.POINTER(uuid_list), ctypes.c_size_t ]
+_lib.list_all_domains.restype = ctypes.c_int
 
 def virt_strerror()->str:
     raw_err = _lib.virt_strerror()
@@ -337,3 +342,10 @@ class VirtContext:
         if not _lib.virt_snapshot_curr(self._ptr, buf, len(buf)):
             return None
         return buf.value.decode("utf-8")
+
+    def all_vm_uuids(self, capacity: int = 64) -> list[str]:
+        out_list = (uuid_list * capacity)()
+        count = _lib.list_all_domains(self._ptr, out_list, capacity)
+        if count < 0:
+            raise VirtError(f'all_vm_uuids {virt_strerror()}')
+        return [out_list[i].uuid.decode("utf-8") for i in range(count)]

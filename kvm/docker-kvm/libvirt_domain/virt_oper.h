@@ -125,6 +125,12 @@ struct domain_t {
     uint8_t net_count;
     struct net_t nets[MAX_NETS];
 };
+#ifndef VIR_UUID_STRING_BUFLEN
+#define VIR_UUID_STRING_BUFLEN (36+1)
+#endif
+struct uuid_list_t {
+    char uuid[VIR_UUID_STRING_BUFLEN]; /* 37 bytes */
+};
 EXPORT_API bool init_virt();
 EXPORT_API bool virt_ctx_init(struct virt_ctx *ctx, const char *uri, const char *uuid);
 EXPORT_API bool virt_node_info(struct virt_ctx *ctx, struct nodeinfo_t *info);
@@ -154,6 +160,7 @@ EXPORT_API bool virt_snapshot_revert(struct virt_ctx *ctx, const char *name);
 EXPORT_API bool virt_snapshot_list(struct virt_ctx *ctx, const char ***out_names, int *count);
 EXPORT_API bool virt_snapshot_curr(struct virt_ctx *ctx, char *out_name, size_t len);
 EXPORT_API bool guest_is_running(struct virt_ctx *ctx);
+EXPORT_API int list_all_domains(struct virt_ctx *ctx, struct uuid_list_t *out, size_t out_len);
 #ifdef BUILDING_LIBRARY
 void set_lasterror(const char *fmt, ...);
 #define SET_VIR_ERROR(fmt,...) do { set_lasterror(fmt ":%s", ##__VA_ARGS__, virGetLastErrorMessage()); } while (0)

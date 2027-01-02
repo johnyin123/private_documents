@@ -9,7 +9,7 @@ source venv-full/bin/activate &>/dev/null || true
 log() { echo "$(tput setaf 141)$*$(tput sgr0)" >&2; }
 SRC_DIR=${1:?$(echo "input source dir"; exit 1;)}
 CURR_DIR="$(pwd)"
-WEB_APP=(flask_app.py config.py database.py main.py meta.py template.py utils.py vmmanager.py vm_attach.py vm_create.py vm_clone.py vm_migrate.py vm_detach.py vm_delete.py vm_domxml.py vm_display.py vm_start.py vm_modify.py vm_ctrl_url.py websocket_pre.py virt_oper.py webutils.py)
+WEB_APP=(flask_app.py config.py database.py main.py meta.py template.py utils.py vmmanager.py vm_attach.py vm_create.py vm_clone.py vm_migrate.py vm_detach.py vm_delete.py vm_domxml.py vm_display.py vm_start.py vm_modify.py vm_list.py vm_ctrl_url.py websocket_pre.py virt_oper.py webutils.py)
 C_APP_DIR=(api_auth console proc_job libvirt_domain websockify)
 C_APP_BIN=(api_auth console proc_job libvirt_domain.so wstunl)
 [ -e "Makefile" ] || { log "ERROR: 'Makefile' not found in '${CURR_DIR}'"; exit 1; }
@@ -29,7 +29,7 @@ for fn in ${WEB_APP[@]}; do
     ln -s ${SRC_DIR}/${fn}
     log "OK: found ${fn}"
 done
-for arch in aarch64 x86_64; do
+for arch in x86_64 aarch64; do
     unset CROSS_COMPILE target
     case "${arch}" in
       ########################################
