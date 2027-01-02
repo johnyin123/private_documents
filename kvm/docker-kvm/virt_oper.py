@@ -306,11 +306,11 @@ class VirtContext:
             raise VirtError(f'setmem failed {virt_strerror()}')
 
     def setdesc(self, desc:str) -> None:
-        if not _lib.virt_setdesc(self._ptr, desc):
+        if not _lib.virt_setdesc(self._ptr, desc.encode("utf-8")):
             raise VirtError(f'setdesc failed {virt_strerror()}')
 
     def setmeta(self, xml:str) -> None:
-        if not _lib.virt_setmeta(self._ptr, xml):
+        if not _lib.virt_setmeta(self._ptr, xml.encode("utf-8")):
             raise VirtError(f'setmeta failed {virt_strerror()}')
 
     def snapshot_add(self, name:str) -> None:

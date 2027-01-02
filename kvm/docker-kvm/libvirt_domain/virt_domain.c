@@ -76,7 +76,7 @@ EXPORT_API bool get_domain_info(struct virt_ctx *ctx, struct domain_t *out) {
             out->disks[i].dev = xpath_get_view(xml_ctx, disk_node, "target/@dev");
             out->disks[i].vol = xpath_get_view(xml_ctx, disk_node, "source/@file | source/@dev | source/@name");
             out->disks[i].xml = dump_node_xml(disk_node);
-            if (out->disks[i].device == D_DEV_CDROM) {
+            if (out->disks[i].device == D_DEV_DISK) {
                 virDomainBlockInfo block_info;
                 char disk_dev[16];
                 CPY_MEM_STR(disk_dev, sizeof(disk_dev), out->disks[i].dev.ptr, out->disks[i].dev.len);
