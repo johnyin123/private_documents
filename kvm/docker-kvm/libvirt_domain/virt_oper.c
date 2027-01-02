@@ -244,3 +244,12 @@ EXPORT_API bool virt_setdesc(struct virt_ctx *ctx, const char *desc) {
     if (virDomainSetMetadata((virDomainPtr)ctx->domain, VIR_DOMAIN_METADATA_DESCRIPTION, desc, NULL, NULL, flags) < 0) { SET_VIR_ERROR("virt_setdesc"); return false; }
     return true;
 }
+EXPORT_API bool virt_setmeta(struct virt_ctx *ctx, const char *xml) {
+    if (!ctx || !ctx->conn || !ctx->domain || !xml) { set_lasterror("NULL pointer"); return false; }
+    const char *key = "mdconfig";
+    const char *uri = "urn:iso-meta";
+    unsigned int flags = VIR_DOMAIN_AFFECT_CONFIG;
+    if (guest_is_running(ctx)) { flags |= VIR_DOMAIN_AFFECT_LIVE; }
+    if (virDomainSetMetadata((virDomainPtr)ctx->domain, VIR_DOMAIN_METADATA_ELEMENT, xml, key, uri, flags)  < 0) { SET_VIR_ERROR("virt_metadata"); return false; }
+    return true;
+}

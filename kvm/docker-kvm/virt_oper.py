@@ -194,6 +194,8 @@ _lib.virt_setmem.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_uint ] #MiB
 _lib.virt_setmem.restype  = ctypes.c_bool
 _lib.virt_setdesc.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
 _lib.virt_setdesc.restype  = ctypes.c_bool
+_lib.virt_setmeta.argtypes = [ ctypes.POINTER(VirtCtx), ctypes.c_char_p ]
+_lib.virt_setmeta.restype  = ctypes.c_bool
 _lib.virt_strerror.argtypes = []
 _lib.virt_strerror.restype = ctypes.c_char_p
 
@@ -306,6 +308,10 @@ class VirtContext:
     def setdesc(self, desc:str) -> None:
         if not _lib.virt_setdesc(self._ptr, desc):
             raise VirtError(f'setdesc failed {virt_strerror()}')
+
+    def setmeta(self, xml:str) -> None:
+        if not _lib.virt_setmeta(self._ptr, xml):
+            raise VirtError(f'setmeta failed {virt_strerror()}')
 
     def snapshot_add(self, name:str) -> None:
         if not _lib.virt_snapshot_add(self._ptr, name.encode("utf-8")):

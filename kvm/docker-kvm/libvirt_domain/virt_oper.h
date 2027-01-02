@@ -147,6 +147,7 @@ EXPORT_API void refresh_all_pool(struct virt_ctx *ctx);
 EXPORT_API bool virt_setcpu(struct virt_ctx *ctx, unsigned int vcpus);
 EXPORT_API bool virt_setmem(struct virt_ctx *ctx, unsigned int mem_mb);
 EXPORT_API bool virt_setdesc(struct virt_ctx *ctx, const char *desc);
+EXPORT_API bool virt_setmeta(struct virt_ctx *ctx, const char *xml);
 EXPORT_API bool virt_snapshot_add(struct virt_ctx *ctx, const char *xml);
 EXPORT_API bool virt_snapshot_del(struct virt_ctx *ctx, const char *name);
 EXPORT_API bool virt_snapshot_revert(struct virt_ctx *ctx, const char *name);
