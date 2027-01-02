@@ -1,21 +1,34 @@
 # -*- coding: utf-8 -*-
-from typing import Any, Dict, List, Generator
+from typing import Any, Generator
+from collections.abc import Iterable
 import flask, logging, libvirt, base64, json, contextlib, xml.dom.minidom, functools
 import config, utils
 logger = logging.getLogger(__name__)
 
-def post_json() -> Dict[str, Any]:
+def post_json() -> dict[str, Any]:
     payload = flask.request.get_json(silent=True, force=True)
     if not isinstance(payload, dict):
         return {}
     return { k: v for k, v in payload.items() if k not in config.RESERVED_KEYWORD }
 
-def getlist_without_key(arr:List, *keys)-> List:
-    return [{k: v for k, v in dic.items() if k not in keys} for dic in arr]
+def copy_list_remove_keys(arr:list, *keys)-> list[dict[str, Any]]:
+    keys_to_remove = set(keys)
+    return [ {k: copy.deepcopy(v) for k, v in dic.items() if k not in keys_to_remove} for dic in arr ]
+
+def copy_dict_remove_keys(data: dict[str, Any], *keys: str) -> dict[str, Any]:
+    keys_to_remove = set(keys)
+    def _recurse(node: Any) -> Any:
+        if isinstance(node, dict):
+            return {k: _recurse(v) for k, v in node.items() if k not in keys_to_remove}
+        elif isinstance(node, list):
+            return [_recurse(item) for item in node]
+        return copy.deepcopy(node) 
+
+    return _recurse(data)
 
 def login_name()-> str:
     authorization = flask.request.headers.get('Authorization', flask.request.cookies.get('token', ''))
-    def decode_jwt(token:str)-> Dict:
+    def decode_jwt(token:str)-> dict:
         def decode_segment(segment):
             # Add padding if necessary
             segment += '=' * (4 - len(segment) % 4)
@@ -70,8 +83,8 @@ class LibvirtDomain:
             'maxcpu':self.maxcpu, 'maxmem':self.maxmem,
             'mdconfig': self.mdconfig,
             'cputime':self.cputime, 'state':state,
-            'disks': getlist_without_key(self.disks, 'xml'),
-            'nets': getlist_without_key(self.nets, 'dev', 'xml'),
+            'disks': copy_list_remove_keys(self.disks, 'xml'),
+            'nets': copy_list_remove_keys(self.nets, 'dev', 'xml'),
         }
 
     @property
@@ -87,7 +100,7 @@ class LibvirtDomain:
 
     @property
     @functools.cache
-    def mdconfig(self)->Dict:
+    def mdconfig(self)->dict:
         data_dict = {}
         for metadata in xml.dom.minidom.parseString(self.XMLDesc).getElementsByTagName('metadata'):
             for mdconfig in metadata.getElementsByTagName('mdconfig:meta'):
